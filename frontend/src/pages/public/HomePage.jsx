@@ -21,10 +21,12 @@ import { SINGERS } from '../../data/singers';
 import { CATEGORIES, TESTIMONIALS } from '../../data/publicContent';
 import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
 import heroConcertImg from '../../assets/hero-concert.jpg';
+import { useAuth } from '../../context/AuthContext';
 
 const HERO_IMAGE = heroConcertImg;
 
 export default function HomePage() {
+  const { user } = useAuth();
   const [favourites, setFavourites] = useState(getFavouriteIds);
 
   const featuredSingers = SINGERS.filter((s) => s.featured);
@@ -52,8 +54,7 @@ export default function HomePage() {
         }}
       >
         {/* Light Gradient Overlay for Crisp Dark Text Readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-white via-white/80 to-white/15" />
-
+        <div className="absolute inset-0 bg-linear-to-r from-white via-white/80 to-white/15" />
         <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-28 pb-20">
           <div className="max-w-xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/95 px-3.5 py-1 text-xs font-semibold text-primary shadow-xs mb-6">
@@ -82,15 +83,17 @@ export default function HomePage() {
                   Explore Singers
                 </Button>
               </Link>
-              <Link to="/register">
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="w-full sm:w-auto bg-white/90 border-slate-300 text-text-main hover:bg-white"
-                >
-                  Hire a Singer
-                </Button>
-              </Link>
+              {user?.role !== 'singer' && (
+                <Link to="/register">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="w-full sm:w-auto bg-white/90 border-slate-300 text-text-main hover:bg-white"
+                  >
+                    Hire a Singer
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>
