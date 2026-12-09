@@ -1,0 +1,152 @@
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+} from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import {
+  GuestOnlyRoute,
+  ProtectedRoute,
+} from './components/common/ProtectedRoute';
+import {
+  AdminLayout,
+  PublicLayout,
+  SingerLayout,
+  UserLayout,
+} from './components/layouts';
+import DesignSystemDemo from './pages/public/DesignSystemDemo';
+import HomePage from './pages/public/HomePage';
+import ExploreSingersPage from './pages/public/ExploreSingersPage';
+import SingerProfilePage from './pages/public/SingerProfilePage';
+import AboutPage from './pages/public/AboutPage';
+import HowItWorksPage from './pages/public/HowItWorksPage';
+import ContactPage from './pages/public/ContactPage';
+import FaqPage from './pages/public/FaqPage';
+import LegalPage from './pages/public/LegalPage';
+import NotFoundPage from './pages/public/NotFoundPage';
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
+import SingerOnboardingPage from './pages/auth/SingerOnboardingPage';
+import AccessDeniedPage from './pages/auth/AccessDeniedPage';
+import UserDashboardPage from './pages/user/UserDashboardPage';
+import UserFavouritesPage from './pages/user/UserFavouritesPage';
+import UserRequestsPage from './pages/user/UserRequestsPage';
+import UserRequestDetailPage from './pages/user/UserRequestDetailPage';
+import HireRequestPage from './pages/user/HireRequestPage';
+import UserReviewsPage from './pages/user/UserReviewsPage';
+import UserProfilePage from './pages/user/UserProfilePage';
+import UserSettingsPage from './pages/user/UserSettingsPage';
+import UserSupportPage from './pages/user/UserSupportPage';
+import SingerDashboardPage from './pages/singer/SingerDashboardPage';
+import SingerProfilePagePanel from './pages/singer/SingerProfilePage';
+import SingerPortfolioPage from './pages/singer/SingerPortfolioPage';
+import SingerServicesPage from './pages/singer/SingerServicesPage';
+import SingerAvailabilityPage from './pages/singer/SingerAvailabilityPage';
+import SingerEnquiriesPage from './pages/singer/SingerEnquiriesPage';
+import SingerReviewsPage from './pages/singer/SingerReviewsPage';
+import SingerInsightsPage from './pages/singer/SingerInsightsPage';
+import SingerSettingsPage from './pages/singer/SingerSettingsPage';
+import SingerSupportPage from './pages/singer/SingerSupportPage';
+import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import AdminUsersPage from './pages/admin/AdminUsersPage';
+import AdminSingersPage from './pages/admin/AdminSingersPage';
+import AdminApprovalsPage from './pages/admin/AdminApprovalsPage';
+import AdminRequestsPage from './pages/admin/AdminRequestsPage';
+import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
+import AdminReviewsPage from './pages/admin/AdminReviewsPage';
+import AdminCmsPage from './pages/admin/AdminCmsPage';
+import AdminReportsPage from './pages/admin/AdminReportsPage';
+import AdminSettingsPage from './pages/admin/AdminSettingsPage';
+import AdminProfilePage from './pages/admin/AdminProfilePage';
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <>
+      {/* Internal Design System Verification */}
+      <Route path="/design-system" element={<DesignSystemDemo />} />
+
+      {/* Public Website */}
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/explore-singers" element={<ExploreSingersPage />} />
+        <Route path="/singers/:id" element={<SingerProfilePage />} />
+        <Route path="/how-it-works" element={<HowItWorksPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/faq" element={<FaqPage />} />
+        <Route path="/terms" element={<LegalPage type="terms" />} />
+        <Route path="/privacy" element={<LegalPage type="privacy" />} />
+        <Route path="/cancellation-policy" element={<LegalPage type="cancellation" />} />
+        <Route path="/access-denied" element={<AccessDeniedPage />} />
+
+        {/* Guest-only Auth Routes */}
+        <Route element={<GuestOnlyRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/register/singer" element={<SingerOnboardingPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+
+      {/* User Panel */}
+      <Route element={<ProtectedRoute allowedRoles={['user']} />}>
+        <Route path="/user" element={<UserLayout />}>
+          <Route path="dashboard" element={<UserDashboardPage />} />
+          <Route path="favourites" element={<UserFavouritesPage />} />
+          <Route path="requests" element={<UserRequestsPage />} />
+          <Route path="requests/:requestId" element={<UserRequestDetailPage />} />
+          <Route path="hire-request/:singerId" element={<HireRequestPage />} />
+          <Route path="reviews" element={<UserReviewsPage />} />
+          <Route path="profile" element={<UserProfilePage />} />
+          <Route path="settings" element={<UserSettingsPage />} />
+          <Route path="support" element={<UserSupportPage />} />
+        </Route>
+      </Route>
+
+      {/* Singer Panel */}
+      <Route element={<ProtectedRoute allowedRoles={['singer']} />}>
+        <Route path="/singer" element={<SingerLayout />}>
+          <Route path="dashboard" element={<SingerDashboardPage />} />
+          <Route path="profile" element={<SingerProfilePagePanel />} />
+          <Route path="portfolio" element={<SingerPortfolioPage />} />
+          <Route path="services" element={<SingerServicesPage />} />
+          <Route path="availability" element={<SingerAvailabilityPage />} />
+          <Route path="enquiries" element={<SingerEnquiriesPage />} />
+          <Route path="reviews" element={<SingerReviewsPage />} />
+          <Route path="insights" element={<SingerInsightsPage />} />
+          <Route path="settings" element={<SingerSettingsPage />} />
+          <Route path="support" element={<SingerSupportPage />} />
+        </Route>
+      </Route>
+
+      {/* Admin Panel */}
+      <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route path="dashboard" element={<AdminDashboardPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="singers" element={<AdminSingersPage />} />
+          <Route path="approvals" element={<AdminApprovalsPage />} />
+          <Route path="requests" element={<AdminRequestsPage />} />
+          <Route path="categories" element={<AdminCategoriesPage />} />
+          <Route path="reviews" element={<AdminReviewsPage />} />
+          <Route path="cms" element={<AdminCmsPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
+          <Route path="profile" element={<AdminProfilePage />} />
+        </Route>
+      </Route>
+    </>
+  )
+);
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  );
+}

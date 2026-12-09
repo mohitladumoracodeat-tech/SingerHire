@@ -1,0 +1,31 @@
+export const DEFAULT_MOCK_USERS = [
+  {
+    id: 'u-1',
+    name: 'Priya Patel',
+    email: 'user@singerhire.com',
+    mobile: '9876543210',
+    password: 'password123',
+    role: 'user',
+    city: 'Mumbai',
+  },
+  {
+    id: 's-1',
+    name: 'Aarav Mehta',
+    stageName: 'Aarav Mehta',
+    email: 'singer@singerhire.com',
+    mobile: '9876543211',
+    password: 'password123',
+    role: 'singer',
+    city: 'Mumbai',
+    status: 'Approved',
+  },
+  {
+    id: 'a-1',
+    name: 'Admin User',
+    email: 'admin@singerhire.com',
+    mobile: '9876543212',
+    password: 'password123',
+    role: 'admin',
+    city: 'Mumbai',
+  },
+];
