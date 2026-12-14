@@ -77,18 +77,6 @@ export default function UserProfilePage() {
       <PageHeader
         title="My Profile"
         description="Manage your personal information, profile photo, and preferences."
-        actions={
-          !isEditing && (
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={Edit2}
-              onClick={() => setIsEditing(true)}
-            >
-              Edit Profile
-            </Button>
-          )
-        }
       />
 
       {dirty && isEditing && (

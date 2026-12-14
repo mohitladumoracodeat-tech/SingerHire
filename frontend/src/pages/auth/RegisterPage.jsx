@@ -17,6 +17,7 @@ export default function RegisterPage() {
   });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
+  const [loading, setLoading] = useState(false);
   const { registerUser } = useAuth();
   const navigate = useNavigate();
 
@@ -42,14 +43,17 @@ export default function RegisterPage() {
     return next;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setServerError('');
     const errs = validate();
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
-    const res = registerUser(form);
+    setLoading(true);
+    const res = await registerUser(form);
+    setLoading(false);
     if (!res.ok) {
       setServerError(res.error);
       return;
@@ -238,7 +242,7 @@ export default function RegisterPage() {
               )}
             </div>
 
-            <Button type="submit" variant="primary" className="w-full">
+            <Button type="submit" variant="primary" className="w-full" loading={loading}>
               Create Account
             </Button>
           </form>

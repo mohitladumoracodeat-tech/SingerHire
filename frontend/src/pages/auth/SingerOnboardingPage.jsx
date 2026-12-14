@@ -53,6 +53,7 @@ const EVENT_OPTIONS = [
 export default function SingerOnboardingPage() {
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     fullName: '',
     stageName: '',
@@ -127,10 +128,12 @@ export default function SingerOnboardingPage() {
     setStep((s) => Math.max(1, s - 1));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateStep()) return;
-    const res = registerSinger(form);
+    if (loading || !validateStep()) return;
+    setLoading(true);
+    const res = await registerSinger(form);
+    setLoading(false);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -531,7 +534,7 @@ export default function SingerOnboardingPage() {
                 Next Step
               </Button>
             ) : (
-              <Button type="submit" variant="primary">
+              <Button type="submit" variant="primary" loading={loading}>
                 Submit Profile
               </Button>
             )}

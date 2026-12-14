@@ -1,10 +1,31 @@
 import { DEFAULT_MOCK_USERS } from '../data/mockUsers';
 
 export const AUTH_KEYS = {
+  TOKEN: 'singerhire_token',
   SESSION: 'singerhire_session',
   USERS: 'singerhire_users',
   SINGER_PROFILE: 'singerhire_singer_profile',
 };
+
+export function getStoredToken() {
+  try {
+    return localStorage.getItem(AUTH_KEYS.TOKEN) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(AUTH_KEYS.TOKEN, token);
+    } else {
+      localStorage.removeItem(AUTH_KEYS.TOKEN);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function getStoredUsers() {
   try {
@@ -30,6 +51,8 @@ export function saveStoredUser(newUser) {
 
 export function getStoredSession() {
   try {
+    const token = getStoredToken();
+    if (!token) return null;
     const raw = localStorage.getItem(AUTH_KEYS.SESSION);
     return raw ? JSON.parse(raw) : null;
   } catch {
@@ -47,6 +70,11 @@ export function setStoredSession(session) {
   } catch {
     // ignore storage errors
   }
+}
+
+export function clearAuthStorage() {
+  setStoredToken(null);
+  setStoredSession(null);
 }
 
 export function getDashboardPathByRole(role) {

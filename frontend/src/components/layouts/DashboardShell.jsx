@@ -40,8 +40,8 @@ export function DashboardShell({
     };
   }, [mobileOpen]);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     setMobileOpen(false);
     setProfileOpen(false);
     navigate('/login');

@@ -1,126 +1,134 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiRequest } from '../services/apiClient';
 import {
-  AUTH_KEYS,
+  clearAuthStorage,
   getStoredSession,
-  getStoredUsers,
-  saveStoredUser,
+  getStoredToken,
   setStoredSession,
+  setStoredToken,
 } from '../utils/auth';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(getStoredSession);
+  const [authLoading, setAuthLoading] = useState(() => Boolean(getStoredToken()));
 
-  const login = (identifier, password) => {
-    const users = getStoredUsers();
-    const normalized = identifier.trim().toLowerCase();
-    const found = users.find(
-      (u) =>
-        (u.email.toLowerCase() === normalized || u.mobile === normalized) &&
-        u.password === password
-    );
-
-    if (!found) {
-      return { ok: false, error: 'Invalid email/mobile or password.' };
+  const restoreSession = useCallback(async () => {
+    const token = getStoredToken();
+    if (!token) {
+      clearAuthStorage();
+      setUser(null);
+      setAuthLoading(false);
+      return null;
     }
 
-    const sessionUser = {
-      id: found.id,
-      name: found.name,
-      email: found.email,
-      mobile: found.mobile,
-      role: found.role,
-      city: found.city,
-      status: found.status || 'Approved',
-    };
-    setStoredSession(sessionUser);
-    setUser(sessionUser);
-    return { ok: true, user: sessionUser };
+    setAuthLoading(true);
+    const res = await apiRequest('/auth/me', { method: 'GET' });
+    if (res.ok && res.data?.user) {
+      setStoredSession(res.data.user);
+      setUser(res.data.user);
+      setAuthLoading(false);
+      return res.data.user;
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      clearAuthStorage();
+      setUser(null);
+    }
+    setAuthLoading(false);
+    return null;
+  }, []);
+
+  useEffect(() => {
+    if (getStoredToken()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      restoreSession();
+    }
+  }, [restoreSession]);
+
+  const login = async (identifier, password) => {
+    const res = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier: identifier.trim(), password }),
+    });
+
+    if (!res.ok || !res.data?.token || !res.data?.user) {
+      return { ok: false, error: res.error || 'Login failed.' };
+    }
+
+    setStoredToken(res.data.token);
+    setStoredSession(res.data.user);
+    setUser(res.data.user);
+    return { ok: true, user: res.data.user };
   };
 
-  const registerUser = (payload) => {
-    const users = getStoredUsers();
-    const exists = users.some(
-      (u) => u.email.toLowerCase() === payload.email.trim().toLowerCase()
-    );
-    if (exists) {
-      return { ok: false, error: 'An account with this email already exists.' };
+  const registerUser = async (payload) => {
+    const res = await apiRequest('/auth/register/user', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name.trim(),
+        email: payload.email.trim(),
+        mobile: payload.mobile.trim(),
+        password: payload.password,
+        city: payload.city.trim(),
+      }),
+    });
+
+    if (!res.ok || !res.data?.token || !res.data?.user) {
+      return { ok: false, error: res.error || 'Registration failed.' };
     }
 
-    const newUser = {
-      id: `u-${Date.now()}`,
-      name: payload.name.trim(),
-      email: payload.email.trim(),
-      mobile: payload.mobile.trim(),
-      password: payload.password,
-      role: 'user',
-      city: payload.city.trim(),
-    };
-    saveStoredUser(newUser);
-
-    const sessionUser = {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-      mobile: newUser.mobile,
-      role: 'user',
-      city: newUser.city,
-    };
-    setStoredSession(sessionUser);
-    setUser(sessionUser);
-    return { ok: true, user: sessionUser };
+    setStoredToken(res.data.token);
+    setStoredSession(res.data.user);
+    setUser(res.data.user);
+    return { ok: true, user: res.data.user };
   };
 
-  const registerSinger = (onboardingData) => {
-    const users = getStoredUsers();
-    const exists = users.some(
-      (u) => u.email.toLowerCase() === onboardingData.email.trim().toLowerCase()
-    );
-    if (exists) {
-      return { ok: false, error: 'An account with this email already exists.' };
+  const registerSinger = async (onboardingData) => {
+    const res = await apiRequest('/auth/register/singer', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: onboardingData.fullName.trim(),
+        stageName: onboardingData.stageName.trim(),
+        email: onboardingData.email.trim(),
+        mobile: onboardingData.mobile.trim(),
+        password: onboardingData.password,
+        city: onboardingData.city.trim(),
+        primaryGenre: onboardingData.primaryGenre,
+        additionalGenres: onboardingData.additionalGenres || [],
+        languages: onboardingData.languages || [],
+        performanceType: onboardingData.performanceType || 'Solo',
+        experienceYears: Number(onboardingData.experienceYears || 0) || 0,
+        bio: onboardingData.bio || '',
+        location: onboardingData.location || '',
+        socialLink: onboardingData.socialLink || '',
+        eventTypes: onboardingData.eventTypes || [],
+        startingPrice: Number(onboardingData.startingPrice || 0) || 0,
+        pricingUnit: onboardingData.pricingUnit || 'Per Event',
+        serviceDescription: onboardingData.serviceDescription || '',
+      }),
+    });
+
+    if (!res.ok || !res.data?.token || !res.data?.user) {
+      return { ok: false, error: res.error || 'Singer registration failed.' };
     }
 
-    const newSinger = {
-      id: `s-${Date.now()}`,
-      name: onboardingData.fullName.trim(),
-      stageName: onboardingData.stageName.trim(),
-      email: onboardingData.email.trim(),
-      mobile: onboardingData.mobile.trim(),
-      password: onboardingData.password,
-      role: 'singer',
-      city: onboardingData.city.trim(),
-      status: 'Pending Review',
-    };
-    saveStoredUser(newSinger);
-
-    try {
-      localStorage.setItem(
-        AUTH_KEYS.SINGER_PROFILE,
-        JSON.stringify({ ...onboardingData, status: 'Pending Review' })
-      );
-    } catch {
-      // ignore storage errors
-    }
-
-    const sessionUser = {
-      id: newSinger.id,
-      name: newSinger.stageName || newSinger.name,
-      email: newSinger.email,
-      mobile: newSinger.mobile,
-      role: 'singer',
-      city: newSinger.city,
-      status: 'Pending Review',
-    };
-    setStoredSession(sessionUser);
-    setUser(sessionUser);
-    return { ok: true, user: sessionUser };
+    setStoredToken(res.data.token);
+    setStoredSession(res.data.user);
+    setUser(res.data.user);
+    return { ok: true, user: res.data.user };
   };
 
-  const logout = () => {
-    setStoredSession(null);
+  const logout = async () => {
+    if (getStoredToken()) {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    }
+    clearAuthStorage();
     setUser(null);
   };
+
+  const getCurrentUser = () => user;
 
   const updateSessionUser = (updates) => {
     if (!user) return;
@@ -133,11 +141,14 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: Boolean(user),
+        authLoading,
+        isAuthenticated: Boolean(user && getStoredToken()),
         login,
         registerUser,
         registerSinger,
         logout,
+        restoreSession,
+        getCurrentUser,
         updateSessionUser,
       }}
     >

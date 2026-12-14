@@ -14,8 +14,9 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     if (!identifier.trim() || !password) {
       setError('Please enter your email/mobile and password.');
@@ -23,22 +24,15 @@ export default function LoginPage() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      const res = login(identifier, password);
-      setLoading(false);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      navigate(getDashboardPathByRole(res.user.role), { replace: true });
-    }, 400);
+    const res = await login(identifier, password);
+    setLoading(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    navigate(getDashboardPathByRole(res.user.role), { replace: true });
   };
 
-  const fillDemo = (email) => {
-    setIdentifier(email);
-    setPassword('password123');
-    setError('');
-  };
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
@@ -53,11 +47,6 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <Toast
-          type="info"
-          title="Demo Authentication"
-          message="Frontend-only demo mode. Click a quick-fill role below or use password: password123"
-        />
 
         {error && (
           <Toast
@@ -116,34 +105,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-5 pt-4 border-t border-border">
-            <p className="text-xs font-medium text-text-muted mb-2">
-              Quick-fill Demo Accounts:
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => fillDemo('user@singerhire.com')}
-              >
-                User
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => fillDemo('singer@singerhire.com')}
-              >
-                Singer
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => fillDemo('admin@singerhire.com')}
-              >
-                Admin
-              </Button>
-            </div>
-          </div>
         </Card>
 
         <p className="text-center text-sm text-text-muted">

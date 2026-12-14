@@ -1,0 +1,115 @@
+import { getPool } from '../config/db.js';
+import { AppError } from '../utils/errors.js';
+import { verifyAuthToken } from '../utils/jwt.js';
+
+export function createAuthMiddleware(dbPoolGetter = getPool) {
+  async function authenticateJwt(req, _res, next) {
+    try {
+      const authHeader = req.headers.authorization || '';
+      if (!authHeader.startsWith('Bearer ')) {
+        return next(new AppError('Authentication token is required.', 401));
+      }
+
+      const token = authHeader.slice(7).trim();
+      if (!token) {
+        return next(new AppError('Authentication token is required.', 401));
+      }
+
+      let payload;
+      try {
+        payload = verifyAuthToken(token);
+      } catch (err) {
+        if (err.name === 'TokenExpiredError') {
+          return next(new AppError('Authentication token has expired.', 401));
+        }
+        return next(new AppError('Invalid authentication token.', 401));
+      }
+
+      if (!payload?.sub || !payload?.jti) {
+        return next(new AppError('Invalid authentication token.', 401));
+      }
+
+      const pool = dbPoolGetter();
+      const [revoked] = await pool.query(
+        'SELECT id FROM revoked_tokens WHERE jti = ? LIMIT 1',
+        [payload.jti]
+      );
+      if (revoked.length > 0) {
+        return next(new AppError('Authentication token has been revoked.', 401));
+      }
+
+      const [rows] = await pool.query(
+        `SELECT u.id, u.name, u.email, u.mobile, u.role, u.city, u.account_status,
+                sp.stage_name, sp.approval_status
+         FROM users u
+         LEFT JOIN singer_profiles sp ON sp.user_id = u.id
+         WHERE u.id = ?
+         LIMIT 1`,
+        [Number(payload.sub)]
+      );
+
+      if (rows.length === 0) {
+        return next(new AppError('User account not found.', 401));
+      }
+
+      const dbUser = rows[0];
+      if (dbUser.account_status !== 'Active') {
+        return next(
+          new AppError('Account is inactive or suspended.', 403)
+        );
+      }
+
+      req.auth = {
+        jti: payload.jti,
+        exp: payload.exp,
+        user: {
+          id: dbUser.id,
+          name: dbUser.stage_name || dbUser.name,
+          fullName: dbUser.name,
+          email: dbUser.email,
+          mobile: dbUser.mobile,
+          role: dbUser.role,
+          city: dbUser.city,
+          accountStatus: dbUser.account_status,
+          ...(dbUser.role === 'singer'
+            ? { status: dbUser.approval_status || 'Pending Review' }
+            : {}),
+        },
+      };
+
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  function requireActiveAccount(req, _res, next) {
+    if (!req.auth?.user || req.auth.user.accountStatus !== 'Active') {
+      return next(new AppError('Account is not active.', 403));
+    }
+    return next();
+  }
+
+  function authorizeRoles(...allowedRoles) {
+    return (req, _res, next) => {
+      if (!req.auth?.user) {
+        return next(new AppError('Authentication required.', 401));
+      }
+      if (!allowedRoles.includes(req.auth.user.role)) {
+        return next(
+          new AppError('You do not have permission to access this resource.', 403)
+        );
+      }
+      return next();
+    };
+  }
+
+  return {
+    authenticateJwt,
+    requireActiveAccount,
+    authorizeRoles,
+  };
+}
+
+export const { authenticateJwt, requireActiveAccount, authorizeRoles } =
+  createAuthMiddleware();
