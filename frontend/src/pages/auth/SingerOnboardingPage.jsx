@@ -1,24 +1,32 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Plus, Trash2, Upload } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  Select,
-  Toast,
-} from '../../components/common';
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Globe,
+  IndianRupee,
+  Link as LinkIcon,
+  Loader2,
+  Lock,
+  Mail,
+  MapPin,
+  Mic,
+  Music,
+  Phone,
+  Sliders,
+  User,
+} from 'lucide-react';
+import AuthSplitLayout from '../../components/auth/AuthSplitLayout';
+import { evaluatePasswordStrength } from '../../utils/passwordStrength';
+import { Badge } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-
-const STEPS = [
-  'Account',
-  'Talent',
-  'Profile',
-  'Services & Pricing',
-  'Portfolio',
-  'Review & Submit',
-];
 
 const GENRE_OPTIONS = [
   'Playback',
@@ -30,517 +38,1081 @@ const GENRE_OPTIONS = [
   'Devotional',
   'Indie Pop',
   'Live Band',
-].map((g) => ({ value: g, label: g }));
+  'Pop',
+  'Jazz',
+  'Acoustic',
+  'Rock',
+  'Soul',
+];
 
-const LANGUAGE_OPTIONS = [
-  'Hindi',
-  'English',
-  'Punjabi',
-  'Urdu',
-  'Rajasthani',
-  'Marathi',
-  'Tamil',
-].map((l) => ({ value: l, label: l }));
+const PERFORMANCE_TYPES = ['Solo', 'Duo', 'Band'];
 
-const EVENT_OPTIONS = [
+const EVENT_TYPE_OPTIONS = [
   'Wedding',
   'Corporate',
   'Concert',
   'Private Party',
   'Cultural',
-].map((e) => ({ value: e, label: e }));
+];
+
+const AVAILABILITY_DAYS = [
+  'Weekdays',
+  'Friday Nights',
+  'Saturdays',
+  'Sundays',
+  'Private Bookings Anytime',
+];
+
+const SINGER_STEPS = [
+  { id: 1, title: 'Account' },
+  { id: 2, title: 'Vocals' },
+  { id: 3, title: 'Location' },
+  { id: 4, title: 'Pricing' },
+  { id: 5, title: 'Portfolio' },
+  { id: 6, title: 'Review' },
+];
 
 export default function SingerOnboardingPage() {
   const [step, setStep] = useState(1);
-  const [error, setError] = useState('');
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
+
   const [form, setForm] = useState({
+    // Step 1: Account
     fullName: '',
     stageName: '',
     email: '',
     mobile: '',
     password: '',
-    city: '',
-    primaryGenre: '',
-    additionalGenres: [],
-    languages: [],
+    confirmPassword: '',
+    // Step 2: Vocals
     performanceType: 'Solo',
-    experienceYears: '',
-    photoName: '',
-    bio: '',
-    location: '',
-    socialLink: '',
-    eventTypes: [],
-    startingPrice: '',
+    experienceYears: '3',
+    genres: ['Playback', 'Bollywood'],
+    languagesText: 'Hindi, English',
+    // Step 3: Location
+    city: '',
+    stateRegion: '',
+    willingToTravel: 'Within 100 km',
+    availability: ['Friday Nights', 'Saturdays'],
+    // Step 4: Pricing
+    startingPrice: '25000',
     pricingUnit: 'Per Event',
+    eventTypes: ['Wedding', 'Corporate'],
+    hasSoundEquipment: true,
     serviceDescription: '',
-    portfolio: [{ id: 1, type: 'Video', title: '', url: '' }],
+    // Step 5: Portfolio
+    bio: '',
+    demoTitle: '',
+    socialLink: '',
+    spotifyOrSoundcloudUrl: '',
+    // Step 6: Review
     consent: false,
   });
 
   const { registerSinger } = useAuth();
   const navigate = useNavigate();
 
-  const validateStep = () => {
-    setError('');
-    if (step === 1) {
-      if (
-        !form.fullName.trim() ||
-        !form.email.trim() ||
-        !form.mobile.trim() ||
-        form.password.length < 6 ||
-        !form.city.trim()
-      ) {
-        setError('Please fill all required account fields (password min 6 chars).');
-        return false;
+  const validateStep = (targetStep) => {
+    const next = {};
+    if (targetStep === 1) {
+      if (!form.fullName.trim()) next.fullName = 'Full legal name is required.';
+      if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+        next.email = 'Enter a valid email address.';
       }
-    } else if (step === 2) {
-      if (!form.primaryGenre || form.languages.length === 0) {
-        setError('Please select your primary genre and at least one language.');
-        return false;
+      const normalizedMobile = form.mobile.replace(/\D/g, '');
+      if (!/^\d{10}$/.test(normalizedMobile)) {
+        next.mobile = 'Enter a valid 10-digit mobile number.';
       }
-    } else if (step === 3) {
-      if (!form.bio.trim()) {
-        setError('Please add a short bio.');
-        return false;
+      if (!form.password || form.password.length < 6) {
+        next.password = 'Password must be at least 6 characters.';
       }
-    } else if (step === 4) {
-      if (form.eventTypes.length === 0 || !form.startingPrice) {
-        setError('Please select event types and enter a starting price.');
-        return false;
+      if (form.password !== form.confirmPassword) {
+        next.confirmPassword = 'Passwords do not match.';
       }
-    } else if (step === 6) {
+    } else if (targetStep === 2) {
+      if (form.genres.length === 0) {
+        next.genres = 'Select at least one musical genre.';
+      }
+      const parsedLangs = form.languagesText
+        .split(',')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (parsedLangs.length === 0) {
+        next.languagesText = 'Enter at least one performance language.';
+      }
+    } else if (targetStep === 3) {
+      if (!form.city.trim()) next.city = 'City is required.';
+      if (!form.stateRegion.trim()) next.stateRegion = 'State or region is required.';
+      if (form.availability.length === 0) {
+        next.availability = 'Select at least one availability window.';
+      }
+    } else if (targetStep === 4) {
+      if (!form.startingPrice || Number(form.startingPrice) <= 0) {
+        next.startingPrice = 'Please enter a valid starting rate.';
+      }
+      if (form.eventTypes.length === 0) {
+        next.eventTypes = 'Select at least one event type.';
+      }
+    } else if (targetStep === 5) {
+      if (!form.bio.trim() || form.bio.trim().length < 20) {
+        next.bio = 'Write a brief artist bio (at least 20 characters).';
+      }
+    } else if (targetStep === 6) {
       if (!form.consent) {
-        setError('Please accept the terms & consent before submitting.');
-        return false;
+        next.consent = 'Please confirm the SingerHire Artist Agreement & Terms.';
       }
     }
-    return true;
+
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
   const handleNext = () => {
-    if (!validateStep()) return;
-    setStep((s) => Math.min(6, s + 1));
+    setServerError('');
+    if (validateStep(step)) {
+      setStep((prev) => Math.min(6, prev + 1));
+    }
   };
 
   const handleBack = () => {
-    setError('');
-    setStep((s) => Math.max(1, s - 1));
+    setErrors({});
+    setServerError('');
+    if (step === 1) {
+      setRoleModalOpen(true);
+    } else {
+      setStep((prev) => Math.max(1, prev - 1));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (loading || !validateStep()) return;
+    if (loading || !validateStep(6)) return;
+
+    setServerError('');
+    const parsedLanguages = form.languagesText
+      .split(',')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const payload = {
+      fullName: form.fullName,
+      stageName: form.stageName.trim() || form.fullName.trim(),
+      email: form.email,
+      mobile: form.mobile.replace(/\D/g, ''),
+      password: form.password,
+      city: form.city,
+      primaryGenre: form.genres[0] || 'Playback',
+      additionalGenres: form.genres.slice(1),
+      languages: parsedLanguages,
+      performanceType: form.performanceType,
+      experienceYears: Number(form.experienceYears || 0) || 0,
+      bio: form.bio,
+      location: `${form.stateRegion.trim()} (${form.willingToTravel})`,
+      socialLink: form.socialLink.trim() || form.spotifyOrSoundcloudUrl.trim(),
+      eventTypes: form.eventTypes,
+      startingPrice: Number(form.startingPrice || 0) || 0,
+      pricingUnit: form.pricingUnit,
+      serviceDescription: [
+        form.serviceDescription.trim(),
+        form.hasSoundEquipment ? 'Includes Portable PA & Microphone Setup' : '',
+        form.demoTitle.trim() ? `Featured Demo: ${form.demoTitle.trim()}` : '',
+      ]
+        .filter(Boolean)
+        .join(' | '),
+    };
+
     setLoading(true);
-    const res = await registerSinger(form);
+    const res = await registerSinger(payload);
     setLoading(false);
+
     if (!res.ok) {
-      setError(res.error);
+      setServerError(res.error || 'Singer registration failed.');
       return;
     }
+
     navigate('/singer/dashboard', { replace: true });
   };
 
-  const addPortfolioItem = () => {
-    setForm((prev) => ({
-      ...prev,
-      portfolio: [
-        ...prev.portfolio,
-        { id: Date.now(), type: 'Audio', title: '', url: '' },
-      ],
-    }));
+  const toggleListValue = (field, value) => {
+    setForm((prev) => {
+      const exists = prev[field].includes(value);
+      const updated = exists
+        ? prev[field].filter((item) => item !== value)
+        : [...prev[field], value];
+      return { ...prev, [field]: updated };
+    });
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
-  const removePortfolioItem = (id) => {
-    setForm((prev) => ({
-      ...prev,
-      portfolio: prev.portfolio.filter((item) => item.id !== id),
-    }));
+  const handleSelectRole = (chosenRole) => {
+    if (chosenRole === 'user') {
+      navigate('/register?role=user');
+    } else {
+      setRoleModalOpen(false);
+    }
   };
+
+  const passwordStrength = evaluatePasswordStrength(form.password);
+  const parsedLanguages = form.languagesText
+    .split(',')
+    .map((l) => l.trim())
+    .filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-10 space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-text-main">
-          Singer Onboarding
-        </h1>
-        <p className="mt-1 text-sm text-text-muted">
-          Complete all 6 steps to submit your profile for review.
-        </p>
-      </div>
+    <AuthSplitLayout
+      activeTab="register"
+      wide
+      topAction={
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#0F172A] px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          {step === 1 ? 'Change Role' : 'Previous Step'}
+        </button>
+      }
+      roleModalOpen={roleModalOpen}
+      onRoleModalChange={setRoleModalOpen}
+      selectedRole="singer"
+      onSelectRole={handleSelectRole}
+    >
+      <div className="animate-step-enter">
+        {/* 6-Step Visual Progress Stepper */}
+        <div className="mb-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-2 sm:p-2.5">
+          <div className="flex items-center justify-between relative">
+            {SINGER_STEPS.map((s, index) => {
+              const isCompleted = step > s.id;
+              const isCurrent = step === s.id;
 
-      {/* Progress Indicator */}
-      <div className="flex items-center justify-between gap-2 overflow-x-auto pb-2">
-        {STEPS.map((label, idx) => {
-          const num = idx + 1;
-          const isDone = num < step;
-          const isCurrent = num === step;
-          return (
-            <div key={label} className="flex items-center gap-2 shrink-0">
-              <div
-                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
-                  isDone
-                    ? 'bg-success text-white'
-                    : isCurrent
-                      ? 'bg-primary text-white'
-                      : 'bg-elevated text-text-muted'
-                }`}
-              >
-                {isDone ? <Check className="h-3.5 w-3.5" /> : num}
-              </div>
-              <span
-                className={`text-xs font-medium hidden sm:inline ${
-                  isCurrent ? 'text-text-main' : 'text-text-muted'
-                }`}
-              >
-                {label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+              return (
+                <Fragment key={s.id}>
+                  <div className="flex flex-col items-center relative z-10">
+                    <div
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${
+                        isCompleted
+                          ? 'bg-emerald-500 text-white shadow-sm'
+                          : isCurrent
+                            ? 'bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-white shadow-md shadow-purple-500/25 ring-4 ring-purple-100'
+                            : 'bg-white text-[#64748B] border border-[#E2E8F0]'
+                      }`}
+                    >
+                      {isCompleted ? <Check className="w-3.5 h-3.5" /> : s.id}
+                    </div>
+                    <span
+                      className={`hidden sm:block text-[10px] font-semibold mt-1 ${
+                        isCurrent
+                          ? 'text-[#7C3AED]'
+                          : isCompleted
+                            ? 'text-[#0F172A]'
+                            : 'text-[#64748B]'
+                      }`}
+                    >
+                      {s.title}
+                    </span>
+                  </div>
 
-      {error && (
-        <Toast
-          type="error"
-          title="Incomplete Step"
-          message={error}
-          onClose={() => setError('')}
-        />
-      )}
+                  {index < SINGER_STEPS.length - 1 && (
+                    <div className="flex-1 h-[2px] mx-1 sm:mx-2 bg-[#E2E8F0] rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          step > s.id
+                            ? 'w-full bg-gradient-to-r from-emerald-500 to-[#7C3AED]'
+                            : 'w-0'
+                        }`}
+                      />
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
+          </div>
+        </div>
 
-      <Card title={`Step ${step} of 6: ${STEPS[step - 1]}`}>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {serverError && (
+          <div
+            role="alert"
+            className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 flex items-start gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <span>{serverError}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} noValidate>
+          {/* STEP 1: ACCOUNT */}
           {step === 1 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Full Name *"
-                placeholder="Aarav Mehta"
-                value={form.fullName}
-                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              />
-              <Input
-                label="Stage Name"
-                placeholder="Aarav Live"
-                value={form.stageName}
-                onChange={(e) => setForm({ ...form, stageName: e.target.value })}
-              />
-              <Input
-                label="Email *"
-                type="email"
-                placeholder="aarav@example.com"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-              <Input
-                label="Mobile Number *"
-                placeholder="9876543210"
-                value={form.mobile}
-                onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-              />
-              <Input
-                label="Password *"
-                type="password"
-                placeholder="Min 6 characters"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-              <Input
-                label="City *"
-                placeholder="Mumbai"
-                value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value })}
-              />
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Select
-                label="Primary Genre *"
-                options={GENRE_OPTIONS}
-                value={form.primaryGenre}
-                onChange={(v) => setForm({ ...form, primaryGenre: v })}
-              />
-              <Select
-                label="Additional Genres"
-                options={GENRE_OPTIONS}
-                value={form.additionalGenres}
-                onChange={(v) => setForm({ ...form, additionalGenres: v })}
-                multiple
-              />
-              <Select
-                label="Languages *"
-                options={LANGUAGE_OPTIONS}
-                value={form.languages}
-                onChange={(v) => setForm({ ...form, languages: v })}
-                multiple
-              />
-              <Select
-                label="Performance Type"
-                options={[
-                  { value: 'Solo', label: 'Solo' },
-                  { value: 'Duo', label: 'Duo' },
-                  { value: 'Live Band', label: 'Live Band' },
-                ]}
-                value={form.performanceType}
-                onChange={(v) => setForm({ ...form, performanceType: v })}
-                searchable={false}
-              />
-              <Input
-                label="Years of Experience"
-                type="number"
-                placeholder="5"
-                value={form.experienceYears}
-                onChange={(e) =>
-                  setForm({ ...form, experienceYears: e.target.value })
-                }
-              />
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-dashed border-border bg-background p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-text-main">
-                    Profile Photo (Demo Upload)
-                  </p>
-                  <p className="text-xs text-text-muted">
-                    {form.photoName || 'No file selected'}
-                  </p>
-                </div>
-                <label className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-text-main cursor-pointer hover:bg-elevated transition-colors">
-                  <Upload className="h-4 w-4" />
-                  Choose Photo
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        photoName: e.target.files?.[0]?.name || '',
-                      })
-                    }
-                  />
-                </label>
+            <div className="animate-step-enter space-y-3">
+              <div className="mb-2">
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">
+                  Artist Account Basics
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Set up your SingerHire artist credentials to manage bookings.
+                </p>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Full Legal Name *
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Rohan Verma"
+                      value={form.fullName}
+                      onChange={(e) => {
+                        setForm({ ...form, fullName: e.target.value });
+                        if (errors.fullName) setErrors({ ...errors, fullName: undefined });
+                      }}
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                  {errors.fullName && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.fullName}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Stage / Artist Name
+                  </label>
+                  <div className="relative">
+                    <Mic className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Rohan V (Optional)"
+                      value={form.stageName}
+                      onChange={(e) => setForm({ ...form, stageName: e.target.value })}
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Email Address *
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="rohan@music.com"
+                      value={form.email}
+                      onChange={(e) => {
+                        setForm({ ...form, email: e.target.value });
+                        if (errors.email) setErrors({ ...errors, email: undefined });
+                      }}
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                  {errors.email && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.email}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Mobile Number *
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      placeholder="9876543210"
+                      value={form.mobile}
+                      onChange={(e) => {
+                        setForm({ ...form, mobile: e.target.value });
+                        if (errors.mobile) setErrors({ ...errors, mobile: undefined });
+                      }}
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                  {errors.mobile && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.mobile}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Password *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Min. 6 characters"
+                      value={form.password}
+                      onChange={(e) => {
+                        setForm({ ...form, password: e.target.value });
+                        if (errors.password) setErrors({ ...errors, password: undefined });
+                      }}
+                      className="w-full h-10 pl-10 pr-10 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((p) => !p)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  {form.password && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <div className="flex-1 flex gap-1">
+                        {[1, 2, 3, 4].map((lvl) => (
+                          <span
+                            key={lvl}
+                            className={`h-1 flex-1 rounded-full ${
+                              passwordStrength.score >= lvl
+                                ? passwordStrength.color
+                                : 'bg-slate-200'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className={`text-[10px] font-semibold ${passwordStrength.textColor}`}>
+                        {passwordStrength.label}
+                      </span>
+                    </div>
+                  )}
+                  {errors.password && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.password}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Confirm Password *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      placeholder="Repeat password"
+                      value={form.confirmPassword}
+                      onChange={(e) => {
+                        setForm({ ...form, confirmPassword: e.target.value });
+                        if (errors.confirmPassword) {
+                          setErrors({ ...errors, confirmPassword: undefined });
+                        }
+                      }}
+                      className="w-full h-10 pl-10 pr-10 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((p) => !p)}
+                      aria-label={
+                        showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                      }
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                  {errors.confirmPassword && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.confirmPassword}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: VOCALS */}
+          {step === 2 && (
+            <div className="animate-step-enter space-y-3.5">
               <div>
-                <label className="block text-sm font-medium text-text-main mb-1.5">
-                  Short Bio *
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">
+                  Vocal Profile &amp; Genres
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Help event organizers find your signature sound and musical range.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Performance Type
+                  </label>
+                  <select
+                    value={form.performanceType}
+                    onChange={(e) => setForm({ ...form, performanceType: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                  >
+                    {PERFORMANCE_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Years of Live Experience
+                  </label>
+                  <div className="relative">
+                    <Award className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={form.experienceYears}
+                      onChange={(e) => setForm({ ...form, experienceYears: e.target.value })}
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-medium text-[#0F172A]">
+                    Select Your Genres * (First selected is primary)
+                  </label>
+                  <span className="text-[11px] text-[#64748B]">
+                    {form.genres.length} selected
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {GENRE_OPTIONS.map((genre) => {
+                    const active = form.genres.includes(genre);
+                    return (
+                      <button
+                        key={genre}
+                        type="button"
+                        onClick={() => toggleListValue('genres', genre)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
+                          active
+                            ? 'bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-white border-transparent shadow-sm'
+                            : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#7C3AED]/50 hover:bg-purple-50/40'
+                        }`}
+                      >
+                        {active && <Check className="w-3 h-3" />}
+                        <span>{genre}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.genres && (
+                  <p className="text-[11px] text-rose-600 mt-1">{errors.genres}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                  Performance Languages * (comma-separated)
+                </label>
+                <div className="relative">
+                  <Globe className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="e.g., Hindi, English, Punjabi, Urdu"
+                    value={form.languagesText}
+                    onChange={(e) => {
+                      setForm({ ...form, languagesText: e.target.value });
+                      if (errors.languagesText) {
+                        setErrors({ ...errors, languagesText: undefined });
+                      }
+                    }}
+                    className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                  />
+                </div>
+                {errors.languagesText && (
+                  <p className="text-[11px] text-rose-600 mt-0.5">{errors.languagesText}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: LOCATION */}
+          {step === 3 && (
+            <div className="animate-step-enter space-y-3">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">
+                  Location &amp; Availability
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Let clients know where you&apos;re based and when you&apos;re ready to perform.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    City *
+                  </label>
+                  <div className="relative">
+                    <MapPin className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Mumbai / Delhi"
+                      value={form.city}
+                      onChange={(e) => {
+                        setForm({ ...form, city: e.target.value });
+                        if (errors.city) setErrors({ ...errors, city: undefined });
+                      }}
+                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                  {errors.city && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.city}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    State / Region *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Maharashtra / NCR"
+                    value={form.stateRegion}
+                    onChange={(e) => {
+                      setForm({ ...form, stateRegion: e.target.value });
+                      if (errors.stateRegion) setErrors({ ...errors, stateRegion: undefined });
+                    }}
+                    className="w-full h-10 px-3 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                  />
+                  {errors.stateRegion && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.stateRegion}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Travel Willingness
+                  </label>
+                  <select
+                    value={form.willingToTravel}
+                    onChange={(e) => setForm({ ...form, willingToTravel: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                  >
+                    <option value="Local City Only">Local City Only</option>
+                    <option value="Within 100 km">Within 100 km / Regional</option>
+                    <option value="Nationwide Tours">Nationwide (Travel Covered)</option>
+                    <option value="International Bookings">International Bookings</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1.5">
+                  Preferred Booking Days *
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {AVAILABILITY_DAYS.map((slot) => {
+                    const selected = form.availability.includes(slot);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => toggleListValue('availability', slot)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                          selected
+                            ? 'bg-blue-50 text-[#2563EB] border-[#2563EB]'
+                            : 'bg-white text-[#64748B] border-[#E2E8F0] hover:border-slate-300'
+                        }`}
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>{slot}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.availability && (
+                  <p className="text-[11px] text-rose-600 mt-1">{errors.availability}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: PRICING */}
+          {step === 4 && (
+            <div className="animate-step-enter space-y-3">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">
+                  Performance Pricing &amp; Gear
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Set transparent starting rates so organizers can book you confidently.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Starting Rate (₹) *
+                  </label>
+                  <div className="relative">
+                    <IndianRupee className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="25000"
+                      value={form.startingPrice}
+                      onChange={(e) => {
+                        setForm({ ...form, startingPrice: e.target.value });
+                        if (errors.startingPrice) {
+                          setErrors({ ...errors, startingPrice: undefined });
+                        }
+                      }}
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                  {errors.startingPrice && (
+                    <p className="text-[11px] text-rose-600 mt-0.5">{errors.startingPrice}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Billing Structure
+                  </label>
+                  <select
+                    value={form.pricingUnit}
+                    onChange={(e) => setForm({ ...form, pricingUnit: e.target.value })}
+                    className="w-full h-10 px-3.5 rounded-xl border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                  >
+                    <option value="Per Event">Per Event</option>
+                    <option value="Per Hour">Per Hour</option>
+                    <option value="Per Day">Per Day</option>
+                    <option value="Half-Day Gala / Wedding">Half-Day Gala / Wedding</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1.5">
+                  Event Types *
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {EVENT_TYPE_OPTIONS.map((evt) => {
+                    const active = form.eventTypes.includes(evt);
+                    return (
+                      <button
+                        key={evt}
+                        type="button"
+                        onClick={() => toggleListValue('eventTypes', evt)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
+                          active
+                            ? 'bg-purple-50 text-[#7C3AED] border-[#7C3AED]'
+                            : 'bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0] hover:border-slate-300'
+                        }`}
+                      >
+                        {active && <Check className="w-3 h-3" />}
+                        <span>{evt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.eventTypes && (
+                  <p className="text-[11px] text-rose-600 mt-1">{errors.eventTypes}</p>
+                )}
+              </div>
+
+              <div
+                onClick={() =>
+                  setForm({ ...form, hasSoundEquipment: !form.hasSoundEquipment })
+                }
+                className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                  form.hasSoundEquipment
+                    ? 'bg-purple-50/60 border-[#7C3AED]/40'
+                    : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      form.hasSoundEquipment
+                        ? 'bg-[#7C3AED] text-white'
+                        : 'bg-white text-[#64748B] border border-[#E2E8F0]'
+                    }`}
+                  >
+                    <Sliders className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-semibold text-[#0F172A]">
+                      Own Portable PA &amp; Microphone Setup
+                    </p>
+                    <p className="text-[11px] text-[#64748B]">
+                      Toggle on if you bring your own acoustic/vocal sound gear.
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className={`w-10 h-5 rounded-full p-0.5 transition-colors shrink-0 ${
+                    form.hasSoundEquipment ? 'bg-[#7C3AED]' : 'bg-slate-300'
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                      form.hasSoundEquipment ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                  Custom Package Highlights (Optional)
                 </label>
                 <textarea
-                  rows={3}
-                  placeholder="Describe your vocal style and stage experience..."
-                  value={form.bio}
-                  onChange={(e) => setForm({ ...form, bio: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text-main focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input
-                  label="Location / Neighborhood"
-                  placeholder="Andheri West, Mumbai"
-                  value={form.location}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
-                />
-                <Input
-                  label="Social Media Link"
-                  placeholder="https://instagram.com/yourhandle"
-                  value={form.socialLink}
-                  onChange={(e) =>
-                    setForm({ ...form, socialLink: e.target.value })
-                  }
+                  rows={2}
+                  placeholder="e.g., Includes custom song requests, acoustic guitarist accompaniment option, and wireless mic setup."
+                  value={form.serviceDescription}
+                  onChange={(e) => setForm({ ...form, serviceDescription: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10 resize-none"
                 />
               </div>
             </div>
           )}
 
-          {step === 4 && (
-            <div className="space-y-4">
-              <Select
-                label="Event Types *"
-                options={EVENT_OPTIONS}
-                value={form.eventTypes}
-                onChange={(v) => setForm({ ...form, eventTypes: v })}
-                multiple
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input
-                  label="Starting Price (₹) *"
-                  type="number"
-                  placeholder="25000"
-                  value={form.startingPrice}
-                  onChange={(e) =>
-                    setForm({ ...form, startingPrice: e.target.value })
-                  }
-                />
-                <Select
-                  label="Pricing Unit"
-                  options={[
-                    { value: 'Per Event', label: 'Per Event' },
-                    { value: 'Per Hour', label: 'Per Hour' },
-                  ]}
-                  value={form.pricingUnit}
-                  onChange={(v) => setForm({ ...form, pricingUnit: v })}
-                  searchable={false}
-                />
-              </div>
-              <Input
-                label="Service Description"
-                placeholder="90-minute live acoustic set with sound check"
-                value={form.serviceDescription}
-                onChange={(e) =>
-                  setForm({ ...form, serviceDescription: e.target.value })
-                }
-              />
-            </div>
-          )}
-
+          {/* STEP 5: PORTFOLIO */}
           {step === 5 && (
-            <div className="space-y-4">
-              {form.portfolio.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-border bg-background p-4 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-text-main">
-                      Clip #{idx + 1}
-                    </p>
-                    {form.portfolio.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removePortfolioItem(item.id)}
-                        className="text-danger hover:text-red-700 cursor-pointer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <Select
-                      options={[
-                        { value: 'Video', label: 'Video' },
-                        { value: 'Audio', label: 'Audio' },
-                      ]}
-                      value={item.type}
-                      onChange={(v) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          portfolio: prev.portfolio.map((p) =>
-                            p.id === item.id ? { ...p, type: v } : p
-                          ),
-                        }))
-                      }
-                      searchable={false}
-                    />
-                    <Input
-                      placeholder="Clip Title"
-                      value={item.title}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          portfolio: prev.portfolio.map((p) =>
-                            p.id === item.id ? { ...p, title: e.target.value } : p
-                          ),
-                        }))
-                      }
-                    />
-                    <Input
-                      placeholder="Sample URL (demo)"
-                      value={item.url}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          portfolio: prev.portfolio.map((p) =>
-                            p.id === item.id ? { ...p, url: e.target.value } : p
-                          ),
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                leftIcon={Plus}
-                onClick={addPortfolioItem}
-              >
-                Add Portfolio Clip
-              </Button>
-            </div>
-          )}
-
-          {step === 6 && (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-border bg-background p-4 space-y-2 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-text-main">
-                    {form.stageName || form.fullName}
-                  </span>
-                  <Badge status="Pending">Pending Review</Badge>
-                </div>
-                <p className="text-text-muted">
-                  {form.email} • {form.mobile} • {form.city}
-                </p>
-                <p className="text-text-muted">
-                  Genre: {form.primaryGenre} | Languages:{' '}
-                  {form.languages.join(', ')}
-                </p>
-                <p className="text-text-muted">
-                  Starting Fee: ₹{form.startingPrice} ({form.pricingUnit})
+            <div className="animate-step-enter space-y-2.5">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">
+                  Portfolio &amp; Media Showcase
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Share your story and links to your best live performances or studio demos.
                 </p>
               </div>
 
-              <label className="flex items-start gap-2.5 text-xs text-text-muted cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.consent}
-                  onChange={(e) =>
-                    setForm({ ...form, consent: e.target.checked })
-                  }
-                  className="mt-0.5 rounded border-border text-primary"
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                  Artist Bio / Stage Story *
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Tell event planners about your vocal style, past venues, and what makes your live show unforgettable..."
+                  value={form.bio}
+                  onChange={(e) => {
+                    setForm({ ...form, bio: e.target.value });
+                    if (errors.bio) setErrors({ ...errors, bio: undefined });
+                  }}
+                  className="w-full p-2.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10 resize-none"
                 />
-                <span>
-                  I confirm all profile details are accurate and agree to
-                  SingerHire&apos;s Terms &amp; Conditions.
-                </span>
-              </label>
+                {errors.bio && <p className="text-[11px] text-rose-600 mt-0.5">{errors.bio}</p>}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                  Featured Performance Title
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Live Acoustic Cover Set — Rooftop Sessions"
+                  value={form.demoTitle}
+                  onChange={(e) => setForm({ ...form, demoTitle: e.target.value })}
+                  className="w-full h-10 px-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    YouTube / Social Reel URL
+                  </label>
+                  <div className="relative">
+                    <LinkIcon className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="url"
+                      placeholder="https://youtube.com/..."
+                      value={form.socialLink}
+                      onChange={(e) => setForm({ ...form, socialLink: e.target.value })}
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                    Spotify / SoundCloud Link
+                  </label>
+                  <div className="relative">
+                    <Music className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="url"
+                      placeholder="https://open.spotify.com/..."
+                      value={form.spotifyOrSoundcloudUrl}
+                      onChange={(e) =>
+                        setForm({ ...form, spotifyOrSoundcloudUrl: e.target.value })
+                      }
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="pt-4 border-t border-border flex items-center justify-between">
-            <Button
+          {/* STEP 6: REVIEW */}
+          {step === 6 && (
+            <div className="animate-step-enter space-y-3.5">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">
+                  Review Your Singer Profile
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Confirm your artist details before submitting for SingerHire verification.
+                </p>
+              </div>
+
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-[#0F172A]">
+                      {form.stageName.trim() || form.fullName}
+                    </h3>
+                    <p className="text-xs text-[#64748B]">
+                      {form.performanceType} &bull; {form.experienceYears} yrs experience
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <Badge status="Pending">Pending Review</Badge>
+                    <span className="text-xs font-bold text-[#7C3AED]">
+                      ₹{form.startingPrice} / {form.pricingUnit}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-[#64748B] block text-[11px]">Contact</span>
+                    <span className="font-semibold text-[#0F172A]">
+                      {form.email} &bull; {form.mobile}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#64748B] block text-[11px]">Location &amp; Travel</span>
+                    <span className="font-semibold text-[#0F172A]">
+                      {form.city}, {form.stateRegion} ({form.willingToTravel})
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#64748B] block text-[11px]">Languages</span>
+                    <span className="font-semibold text-[#0F172A]">
+                      {parsedLanguages.join(', ')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#64748B] block text-[11px]">Sound Gear</span>
+                    <span className="font-semibold text-[#0F172A]">
+                      {form.hasSoundEquipment
+                        ? 'Includes Portable PA & Mic'
+                        : 'Venue Sound Required'}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-[#64748B] block mb-1">Genres</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {form.genres.map((g, i) => (
+                      <span
+                        key={g}
+                        className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-white border border-[#E2E8F0] text-[#0F172A]"
+                      >
+                        {g}
+                        {i === 0 ? ' (Primary)' : ''}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="flex items-start gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.consent}
+                    onChange={(e) => {
+                      setForm({ ...form, consent: e.target.checked });
+                      if (errors.consent) setErrors({ ...errors, consent: undefined });
+                    }}
+                    className="w-4 h-4 mt-0.5 rounded border-[#E2E8F0] text-[#7C3AED] focus:ring-[#7C3AED]"
+                  />
+                  <span className="text-xs text-[#64748B] leading-snug">
+                    I confirm that all profile details are accurate and agree to the{' '}
+                    <Link to="/terms" className="text-[#7C3AED] font-medium hover:underline">
+                      SingerHire Artist Terms &amp; Policy
+                    </Link>
+                    .
+                  </span>
+                </label>
+                {errors.consent && (
+                  <p className="text-[11px] text-rose-600 mt-0.5">{errors.consent}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Singer Onboarding Navigation Footer Buttons */}
+          <div className="flex items-center justify-between gap-3 mt-4 pt-3.5 border-t border-[#E2E8F0]">
+            <button
               type="button"
-              variant="outline"
-              leftIcon={ArrowLeft}
-              disabled={step === 1}
               onClick={handleBack}
+              className="h-10 px-4 rounded-xl font-semibold text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              Back
-            </Button>
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
 
             {step < 6 ? (
-              <Button
+              <button
+                key="singer-next-btn"
                 type="button"
-                variant="primary"
-                rightIcon={ArrowRight}
                 onClick={handleNext}
+                className="h-10 px-5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 shadow-md shadow-purple-600/20 active:scale-[0.99] transition-all flex items-center gap-1.5 cursor-pointer"
               >
-                Next Step
-              </Button>
+                <span>Continue</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             ) : (
-              <Button type="submit" variant="primary" loading={loading}>
-                Submit Profile
-              </Button>
+              <button
+                key="singer-submit-btn"
+                type="button"
+                disabled={loading}
+                onClick={handleSubmit}
+                className="h-10 px-5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 shadow-lg shadow-purple-600/25 active:scale-[0.99] transition-all flex items-center gap-1.5 disabled:opacity-70 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Submitting Profile...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Complete Singer Registration</span>
+                    <CheckCircle2 className="w-4 h-4" />
+                  </>
+                )}
+              </button>
             )}
           </div>
         </form>
-      </Card>
-    </div>
+      </div>
+    </AuthSplitLayout>
   );
 }

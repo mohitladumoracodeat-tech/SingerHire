@@ -30,7 +30,7 @@ export function createApp(options = {}) {
       database: dbOk ? 'connected' : 'disconnected',
     });
   });
-
+  
   app.use('/api/v1/auth', createAuthRouter(dbPoolGetter));
 
   if (typeof options.registerRoutes === 'function') {

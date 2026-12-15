@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, Mic2, User, X } from 'lucide-react';
 import { Button } from '../common';
@@ -8,6 +8,7 @@ import { getDashboardPathByRole } from '../../utils/auth';
 const CURRENT_YEAR = new Date().getFullYear();
 
 const AUTH_ROUTES = ['/login', '/register', '/register/singer', '/forgot-password'];
+const NO_NAVBAR_ROUTES = ['/login', '/register', '/register/singer'];
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
@@ -19,144 +20,190 @@ const NAV_LINKS = [
 
 export function PublicLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolledState, setScrolledState] = useState(false);
   const { pathname } = useLocation();
   const { user, isAuthenticated } = useAuth();
   const isHome = pathname === '/';
   const isAuthPage = AUTH_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
+  const hideNavbar = NO_NAVBAR_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+  const isScrolled = !hideNavbar && scrolledState;
   const profilePath = getDashboardPathByRole(user?.role);
+
+  useEffect(() => {
+    if (hideNavbar) return;
+
+    const handleScroll = () => {
+      setScrolledState(window.scrollY > 24);
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [hideNavbar]);
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-text-main">
       {/* Header */}
-      <header
-        className={
-          isHome
-            ? 'fixed top-0 left-0 right-0 z-40 border-b border-border/60 bg-white/80 backdrop-blur-md'
-            : 'sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-xs'
-        }
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
-              <Mic2 className="h-5 w-5" />
-            </div>
-            <span className="text-lg font-bold tracking-tight text-text-main">
-              SingerHire
-            </span>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1">
-            {NAV_LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.to === '/'}
-                className={({ isActive }) =>
-                  `px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-text-secondary hover:text-text-main hover:bg-elevated'
-                  }`
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
-
-          {/* Desktop Auth Actions */}
-          <div className="hidden md:flex items-center gap-2.5 shrink-0">
-            {isAuthenticated && user ? (
-              <Link to={profilePath}>
-                <Button variant="primary" size="sm" leftIcon={User}>
-                  Profile
-                </Button>
+      {!hideNavbar && (
+        <header
+          className={`transition-all duration-300 ease-in-out z-40 ${
+            isScrolled
+              ? `${
+                  isHome ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
+                } pointer-events-none flex justify-center px-3`
+              : isHome
+                ? 'fixed top-0 left-0 right-0 border-b border-border/60 bg-white/85 backdrop-blur-md'
+                : 'sticky top-0 border-b border-border bg-surface/95 backdrop-blur-xs'
+          }`}
+        >
+          <div
+            className={`transition-all duration-300 ease-in-out flex items-center gap-4 ${
+              isScrolled
+                ? 'pointer-events-auto w-fit max-w-full bg-white/95 backdrop-blur-md border border-t-0 border-border/80 rounded-b-2xl shadow-lg shadow-slate-900/10 px-3 sm:px-5 h-14 justify-center'
+                : 'mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 h-16 justify-between'
+            }`}
+          >
+            {!isScrolled && (
+              <Link to="/" className="flex items-center gap-2.5 shrink-0 transition-opacity duration-200">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
+                  <Mic2 className="h-5 w-5" />
+                </div>
+                <span className="text-lg font-bold tracking-tight text-text-main">
+                  SingerHire
+                </span>
               </Link>
-            ) : (
-              !isAuthPage && (
-                <>
-                  <Link to="/login">
-                    <Button variant="ghost" size="sm">
-                      Login
+            )}
+
+            {/* Navigation Links: Always visible when scrolled (only these 5 links), desktop-only (lg+) at top */}
+            <nav
+              aria-label="Primary navigation"
+              className={
+                isScrolled
+                  ? 'flex items-center justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full'
+                  : 'hidden lg:flex items-center gap-1'
+              }
+            >
+              {NAV_LINKS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.to === '/'}
+                  className={({ isActive }) =>
+                    `whitespace-nowrap rounded-xl font-medium transition-colors ${
+                      isScrolled
+                        ? 'px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm'
+                        : 'px-3.5 py-2 text-sm'
+                    } ${
+                      isActive
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-text-secondary hover:text-text-main hover:bg-elevated'
+                    }`
+                  }
+                >
+                  {link.label}
+                </NavLink>
+              ))}
+            </nav>
+
+            {/* Desktop Auth Actions (hidden when scrolled) */}
+            {!isScrolled && (
+              <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+                {isAuthenticated && user ? (
+                  <Link to={profilePath}>
+                    <Button variant="primary" size="sm" leftIcon={User}>
+                      Profile
                     </Button>
                   </Link>
-                  <Link to="/register">
-                    <Button variant="primary" size="sm">
-                      Register
-                    </Button>
-                  </Link>
-                </>
-              )
+                ) : (
+                  !isAuthPage && (
+                    <>
+                      <Link to="/login">
+                        <Button variant="ghost" size="sm">
+                          Login
+                        </Button>
+                      </Link>
+                      <Link to="/register">
+                        <Button variant="primary" size="sm">
+                          Register
+                        </Button>
+                      </Link>
+                    </>
+                  )
+                )}
+              </div>
+            )}
+
+            {/* Mobile Menu Button (hidden when scrolled) */}
+            {!isScrolled && (
+              <button
+                type="button"
+                onClick={() => setMobileOpen((prev) => !prev)}
+                aria-label="Toggle menu"
+                className="lg:hidden rounded-xl p-2 text-text-muted hover:bg-elevated hover:text-text-main transition-colors cursor-pointer"
+              >
+                {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
             )}
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label="Toggle menu"
-            className="md:hidden rounded-xl p-2 text-text-muted hover:bg-elevated hover:text-text-main transition-colors cursor-pointer"
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-
-        {/* Mobile Navigation Drawer */}
-        {mobileOpen && (
-          <div className="md:hidden border-t border-border bg-surface px-4 py-4 space-y-2">
-            {NAV_LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.to === '/'}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  `block px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-text-secondary hover:bg-elevated hover:text-text-main'
-                  }`
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-            {(isAuthenticated && user) ? (
-              <div className="pt-3 border-t border-border">
-                <Link to={profilePath} onClick={() => setMobileOpen(false)}>
-                  <Button variant="primary" size="sm" leftIcon={User} className="w-full">
-                    Profile
-                  </Button>
-                </Link>
-              </div>
-            ) : (
-              !isAuthPage && (
-                <div className="pt-3 border-t border-border flex items-center gap-2">
-                  <Link to="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button variant="outline" size="sm" className="w-full">
-                      Login
-                    </Button>
-                  </Link>
-                  <Link to="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button variant="primary" size="sm" className="w-full">
-                      Register
+          {/* Mobile Navigation Drawer (only when not scrolled) */}
+          {!isScrolled && mobileOpen && (
+            <div className="lg:hidden border-t border-border bg-surface px-4 py-4 space-y-2">
+              {NAV_LINKS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.to === '/'}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `block px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-text-secondary hover:bg-elevated hover:text-text-main'
+                    }`
+                  }
+                >
+                  {link.label}
+                </NavLink>
+              ))}
+              {isAuthenticated && user ? (
+                <div className="pt-3 border-t border-border">
+                  <Link to={profilePath} onClick={() => setMobileOpen(false)}>
+                    <Button variant="primary" size="sm" leftIcon={User} className="w-full">
+                      Profile
                     </Button>
                   </Link>
                 </div>
-              )
-            )}
-          </div>
-        )}
-      </header>
+              ) : (
+                !isAuthPage && (
+                  <div className="pt-3 border-t border-border flex items-center gap-2">
+                    <Link to="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
+                      <Button variant="outline" size="sm" className="w-full">
+                        Login
+                      </Button>
+                    </Link>
+                    <Link to="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
+                      <Button variant="primary" size="sm" className="w-full">
+                        Register
+                      </Button>
+                    </Link>
+                  </div>
+                )
+              )}
+            </div>
+          )}
+        </header>
+      )}
 
       {/* Main Content */}
       <main className="flex-1">{children || <Outlet />}</main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-surface mt-4">
+      {!isAuthPage && <footer className="border-t border-border bg-surface mt-4">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
             <div className="space-y-2">
@@ -226,7 +273,7 @@ export function PublicLayout({ children }) {
             </div>
           </div>
         </div>
-      </footer>
+      </footer>}
     </div>
   );
 }
