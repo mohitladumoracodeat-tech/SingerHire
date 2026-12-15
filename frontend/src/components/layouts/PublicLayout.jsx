@@ -50,25 +50,31 @@ export function PublicLayout({ children }) {
       {/* Header */}
       {!hideNavbar && (
         <header
-          className={`transition-all duration-300 ease-in-out z-40 ${
+          className={`z-40 transition-[background-color,box-shadow] duration-500 ease-out ${
             isScrolled
               ? `${
                   isHome ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
-                } pointer-events-none flex justify-center px-3`
+                } pointer-events-none bg-transparent shadow-none px-3`
               : isHome
-                ? 'fixed top-0 left-0 right-0 border-b border-border/60 bg-white/85 backdrop-blur-md'
-                : 'sticky top-0 border-b border-border bg-surface/95 backdrop-blur-xs'
+                ? 'fixed top-0 left-0 right-0 bg-white/85 backdrop-blur-md shadow-[0_1px_0_0_rgba(226,232,240,0.75)]'
+                : 'sticky top-0 bg-surface/95 backdrop-blur-xs shadow-[0_1px_0_0_rgba(226,232,240,0.9)]'
           }`}
         >
           <div
-            className={`transition-all duration-300 ease-in-out flex items-center gap-4 ${
+            className={`mx-auto w-full h-16 flex items-center transition-[max-width,background-color,box-shadow,border-radius,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isScrolled
-                ? 'pointer-events-auto w-fit max-w-full bg-white/95 backdrop-blur-md border border-t-0 border-border/80 rounded-b-2xl shadow-lg shadow-slate-900/10 px-3 sm:px-5 h-14 justify-center'
-                : 'mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 h-16 justify-between'
+                ? 'pointer-events-auto max-w-[600px] bg-white/95 backdrop-blur-md rounded-b-2xl shadow-[0_8px_24px_rgba(15,23,42,0.06)] px-2 sm:px-5 justify-center gap-0'
+                : 'max-w-7xl px-3 sm:px-6 lg:px-8 justify-between gap-4'
             }`}
           >
-            {!isScrolled && (
-              <Link to="/" className="flex items-center gap-2.5 shrink-0 transition-opacity duration-200">
+            <div
+              className={`shrink-0 overflow-hidden transition-[max-width,opacity] duration-300 ease-out ${
+                isScrolled
+                  ? 'max-w-0 opacity-0 pointer-events-none'
+                  : 'max-w-[200px] opacity-100'
+              }`}
+            >
+              <Link to="/" className="flex items-center gap-2.5 whitespace-nowrap">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
                   <Mic2 className="h-5 w-5" />
                 </div>
@@ -76,14 +82,14 @@ export function PublicLayout({ children }) {
                   SingerHire
                 </span>
               </Link>
-            )}
+            </div>
 
             {/* Navigation Links: Always visible when scrolled (only these 5 links), desktop-only (lg+) at top */}
             <nav
               aria-label="Primary navigation"
               className={
                 isScrolled
-                  ? 'flex items-center justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full'
+                  ? 'flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 sm:gap-1.5 max-w-full'
                   : 'hidden lg:flex items-center gap-1'
               }
             >
@@ -93,9 +99,9 @@ export function PublicLayout({ children }) {
                   to={link.to}
                   end={link.to === '/'}
                   className={({ isActive }) =>
-                    `whitespace-nowrap rounded-xl font-medium transition-colors ${
+                    `whitespace-nowrap rounded-xl font-medium transition-colors duration-200 ${
                       isScrolled
-                        ? 'px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm'
+                        ? 'px-2 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-sm'
                         : 'px-3.5 py-2 text-sm'
                     } ${
                       isActive
@@ -109,33 +115,37 @@ export function PublicLayout({ children }) {
               ))}
             </nav>
 
-            {/* Desktop Auth Actions (hidden when scrolled) */}
-            {!isScrolled && (
-              <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-                {isAuthenticated && user ? (
-                  <Link to={profilePath}>
-                    <Button variant="primary" size="sm" leftIcon={User}>
-                      Profile
-                    </Button>
-                  </Link>
-                ) : (
-                  !isAuthPage && (
-                    <>
-                      <Link to="/login">
-                        <Button variant="ghost" size="sm">
-                          Login
-                        </Button>
-                      </Link>
-                      <Link to="/register">
-                        <Button variant="primary" size="sm">
-                          Register
-                        </Button>
-                      </Link>
-                    </>
-                  )
-                )}
-              </div>
-            )}
+            {/* Desktop Auth Actions (smoothly collapsed when scrolled) */}
+            <div
+              className={`hidden lg:flex items-center gap-2.5 shrink-0 overflow-hidden transition-[max-width,opacity] duration-300 ease-out ${
+                isScrolled
+                  ? 'max-w-0 opacity-0 pointer-events-none'
+                  : 'max-w-[220px] opacity-100'
+              }`}
+            >
+              {isAuthenticated && user ? (
+                <Link to={profilePath}>
+                  <Button variant="primary" size="sm" leftIcon={User}>
+                    Profile
+                  </Button>
+                </Link>
+              ) : (
+                !isAuthPage && (
+                  <>
+                    <Link to="/login">
+                      <Button variant="ghost" size="sm">
+                        Login
+                      </Button>
+                    </Link>
+                    <Link to="/register">
+                      <Button variant="primary" size="sm">
+                        Register
+                      </Button>
+                    </Link>
+                  </>
+                )
+              )}
+            </div>
 
             {/* Mobile Menu Button (hidden when scrolled) */}
             {!isScrolled && (
