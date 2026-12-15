@@ -127,7 +127,7 @@ export default function AuthSplitLayout({
       `}</style>
 
       {/* LEFT SIDE — BRANDING / VISUAL HERO SECTION */}
-      <aside className="relative w-full lg:w-[40%] xl:w-[42%] bg-gradient-to-br from-[#1E40AF] via-[#2563EB] to-[#7C3AED] text-white flex flex-col justify-between p-3.5 sm:p-5 lg:p-7 xl:p-9 overflow-hidden shrink-0">
+      <aside className="relative w-full lg:w-1/2 bg-gradient-to-br from-[#1E40AF] via-[#2563EB] to-[#7C3AED] text-white flex flex-col justify-between p-3.5 sm:p-5 lg:p-7 xl:p-9 overflow-hidden shrink-0">
         {/* Decorative ambient glow orbs */}
         <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-white/10 blur-3xl" />
         <div className="pointer-events-none absolute bottom-6 -right-20 w-80 h-80 rounded-full bg-purple-400/20 blur-3xl" />
@@ -259,7 +259,7 @@ export default function AuthSplitLayout({
       </aside>
 
       {/* RIGHT SIDE — AUTHENTICATION WORKSPACE */}
-      <main className="flex-1 min-h-0 flex flex-col items-center justify-center p-2.5 sm:p-4 lg:p-5 xl:p-6 bg-[#F8FAFC] relative overflow-hidden">
+      <main className="flex-1 lg:w-1/2 min-h-0 flex flex-col items-center justify-center p-2.5 sm:p-4 lg:p-5 xl:p-6 bg-[#F8FAFC] relative overflow-hidden">
         <div className="w-full max-w-3xl max-h-full flex flex-col transition-all duration-300">
           {/* Main Clean White Authentication Card */}
           <div className="bg-white border border-[#E2E8F0] rounded-3xl shadow-xl shadow-slate-200/60 p-4 sm:p-5 lg:p-6 max-h-full flex flex-col overflow-hidden">

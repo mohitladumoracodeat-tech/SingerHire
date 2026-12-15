@@ -47,35 +47,25 @@ export function PublicLayout({ children }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-text-main">
-      {/* Header */}
+      {/* Header — permanently fixed Dynamic Island */}
       {!hideNavbar && (
-        <header
-          className={`z-40 transition-[background-color,box-shadow] duration-500 ease-out ${
-            isScrolled
-              ? `${
-                  isHome ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
-                } pointer-events-none bg-transparent shadow-none px-3`
-              : isHome
-                ? 'fixed top-0 left-0 right-0 bg-white/85 backdrop-blur-md shadow-[0_1px_0_0_rgba(226,232,240,0.75)]'
-                : 'sticky top-0 bg-surface/95 backdrop-blur-xs shadow-[0_1px_0_0_rgba(226,232,240,0.9)]'
-          }`}
-        >
+        <header className="fixed top-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] sm:w-[calc(100%-3rem)] pointer-events-none flex flex-col items-center">
           <div
-            className={`mx-auto w-full h-15 flex items-center transition-[max-width,background-color,box-shadow,border-radius,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`pointer-events-auto w-full h-14 flex items-center bg-white/95 backdrop-blur-xl rounded-full ring-1 ring-slate-200/80 shadow-[0_12px_32px_rgba(15,23,42,0.10),0_2px_8px_rgba(37,99,235,0.06)] transition-[max-width,padding,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
               isScrolled
-                ? 'pointer-events-auto max-w-fit bg-white/95 backdrop-blur-md rounded-b-xl shadow-[0_8px_24px_rgba(15,23,42,0.06)] px-3 justify-center gap-0'
-                : 'max-w-7xl px-2 sm:px-6 lg:px-8 justify-between gap-4'
+                ? 'max-w-[340px] sm:max-w-[540px] px-2 sm:px-3 justify-center'
+                : 'max-w-7xl px-2 sm:px-4 justify-between'
             }`}
           >
             <div
               className={`shrink-0 overflow-hidden transition-[max-width,opacity] duration-300 ease-out ${
                 isScrolled
                   ? 'max-w-0 opacity-0 pointer-events-none'
-                  : 'max-w-[200px] opacity-100'
+                  : 'max-w-[200px] lg:w-[190px] opacity-100'
               }`}
             >
               <Link to="/" className="flex items-center gap-2.5 whitespace-nowrap">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white">
                   <Mic2 className="h-5 w-5" />
                 </div>
                 <span className="text-lg font-bold tracking-tight text-text-main">
@@ -84,13 +74,13 @@ export function PublicLayout({ children }) {
               </Link>
             </div>
 
-            {/* Navigation Links: Always visible when scrolled (only these 5 links), desktop-only (lg+) at top */}
+            {/* Navigation Links: Fixed height & vertical alignment in both states */}
             <nav
               aria-label="Primary navigation"
               className={
                 isScrolled
-                  ? 'flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 sm:gap-1.5 max-w-full'
-                  : 'hidden lg:flex items-center gap-1'
+                  ? 'flex items-center justify-center gap-0.5 sm:gap-1.5'
+                  : 'hidden lg:flex items-center justify-center gap-1.5'
               }
             >
               {NAV_LINKS.map((link) => (
@@ -99,10 +89,10 @@ export function PublicLayout({ children }) {
                   to={link.to}
                   end={link.to === '/'}
                   className={({ isActive }) =>
-                    `whitespace-nowrap rounded-xl font-medium transition-colors duration-200 ${
+                    `inline-flex items-center whitespace-nowrap rounded-full py-2 leading-none font-medium transition-colors duration-200 ${
                       isScrolled
-                        ? 'px-2 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-sm'
-                        : 'px-3.5 py-2 text-sm'
+                        ? 'px-1.5 sm:px-3.5 text-[10px] sm:text-sm'
+                        : 'px-3.5 text-sm'
                     } ${
                       isActive
                         ? 'bg-primary/10 text-primary'
@@ -115,17 +105,17 @@ export function PublicLayout({ children }) {
               ))}
             </nav>
 
-            {/* Desktop Auth Actions (smoothly collapsed when scrolled) */}
+            {/* Desktop Auth Actions (smoothly collapsed into Dynamic Island when scrolled) */}
             <div
-              className={`hidden lg:flex items-center gap-2.5 shrink-0 overflow-hidden transition-[max-width,opacity] duration-300 ease-out ${
+              className={`hidden lg:flex items-center justify-end gap-2.5 shrink-0 overflow-hidden transition-[max-width,opacity] duration-300 ease-out ${
                 isScrolled
                   ? 'max-w-0 opacity-0 pointer-events-none'
-                  : 'max-w-[220px] opacity-100'
+                  : 'max-w-[200px] lg:w-[190px] opacity-100'
               }`}
             >
               {isAuthenticated && user ? (
                 <Link to={profilePath}>
-                  <Button variant="primary" size="sm" leftIcon={User}>
+                  <Button variant="primary" size="sm" leftIcon={User} className="rounded-full">
                     Profile
                   </Button>
                 </Link>
@@ -133,12 +123,12 @@ export function PublicLayout({ children }) {
                 !isAuthPage && (
                   <>
                     <Link to="/login">
-                      <Button variant="ghost" size="sm">
+                      <Button variant="ghost" size="sm" className="rounded-full">
                         Login
                       </Button>
                     </Link>
                     <Link to="/register">
-                      <Button variant="primary" size="sm">
+                      <Button variant="primary" size="sm" className="rounded-full">
                         Register
                       </Button>
                     </Link>
@@ -153,7 +143,7 @@ export function PublicLayout({ children }) {
                 type="button"
                 onClick={() => setMobileOpen((prev) => !prev)}
                 aria-label="Toggle menu"
-                className="lg:hidden rounded-xl p-2 text-text-muted hover:bg-elevated hover:text-text-main transition-colors cursor-pointer"
+                className="lg:hidden rounded-full p-2 text-text-muted hover:bg-elevated hover:text-text-main transition-colors cursor-pointer"
               >
                 {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </button>
@@ -162,7 +152,7 @@ export function PublicLayout({ children }) {
 
           {/* Mobile Navigation Drawer (only when not scrolled) */}
           {!isScrolled && mobileOpen && (
-            <div className="lg:hidden border-t border-border bg-surface px-4 py-4 space-y-2">
+            <div className="lg:hidden pointer-events-auto mt-2 w-full max-w-7xl rounded-3xl bg-white/95 backdrop-blur-xl ring-1 ring-slate-200/80 shadow-xl px-4 py-4 space-y-2">
               {NAV_LINKS.map((link) => (
                 <NavLink
                   key={link.to}
@@ -210,7 +200,9 @@ export function PublicLayout({ children }) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1">{children || <Outlet />}</main>
+      <main className={`flex-1 ${!hideNavbar && !isHome ? 'pt-[76px]' : ''}`}>
+        {children || <Outlet />}
+      </main>
 
       {/* Footer */}
       {!isAuthPage && <footer className="border-t border-border bg-surface mt-4">
