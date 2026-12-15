@@ -61,10 +61,10 @@ export function PublicLayout({ children }) {
           }`}
         >
           <div
-            className={`mx-auto w-full h-16 flex items-center transition-[max-width,background-color,box-shadow,border-radius,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`mx-auto w-full h-15 flex items-center transition-[max-width,background-color,box-shadow,border-radius,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isScrolled
-                ? 'pointer-events-auto max-w-[600px] bg-white/95 backdrop-blur-md rounded-b-2xl shadow-[0_8px_24px_rgba(15,23,42,0.06)] px-2 sm:px-5 justify-center gap-0'
-                : 'max-w-7xl px-3 sm:px-6 lg:px-8 justify-between gap-4'
+                ? 'pointer-events-auto max-w-fit bg-white/95 backdrop-blur-md rounded-b-xl shadow-[0_8px_24px_rgba(15,23,42,0.06)] px-3 justify-center gap-0'
+                : 'max-w-7xl px-2 sm:px-6 lg:px-8 justify-between gap-4'
             }`}
           >
             <div
