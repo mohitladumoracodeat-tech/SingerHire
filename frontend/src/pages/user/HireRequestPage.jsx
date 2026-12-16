@@ -19,7 +19,10 @@ const TODAY = new Date().toISOString().slice(0, 10);
 export default function HireRequestPage() {
   const { singerId } = useParams();
   const { user } = useAuth();
-  const singer = SINGERS.find((s) => s.id === singerId);
+  const [selectedSingerId, setSelectedSingerId] = useState(
+    singerId || SINGERS[0]?.id || ''
+  );
+  const singer = SINGERS.find((s) => s.id === (singerId || selectedSingerId));
 
   const [step, setStep] = useState('form'); // form | review | done
   const [error, setError] = useState('');
@@ -131,6 +134,20 @@ export default function HireRequestPage() {
         title={`Hire ${singer.name}`}
         description={`${singer.city} • ${singer.genres.join(', ')} • Starting ₹${singer.startingFee.toLocaleString('en-IN')}`}
       />
+
+      {!singerId && (
+        <Card title="Select Singer">
+          <Select
+            label="Singer"
+            options={SINGERS.map((s) => ({
+              value: s.id,
+              label: `${s.name} — ${s.city} (₹${s.startingFee.toLocaleString('en-IN')})`,
+            }))}
+            value={selectedSingerId}
+            onChange={setSelectedSingerId}
+          />
+        </Card>
+      )}
 
       {error && (
         <Toast

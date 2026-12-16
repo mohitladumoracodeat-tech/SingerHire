@@ -32,6 +32,12 @@ export function PublicLayout({ children }) {
   );
   const isScrolled = !hideNavbar && scrolledState;
   const profilePath = getDashboardPathByRole(user?.role);
+  const profileLabel =
+    user?.role === 'admin'
+      ? 'Admin'
+      : user?.role === 'singer'
+        ? 'Singer'
+        : 'User';
 
   useEffect(() => {
     if (hideNavbar) return;
@@ -116,7 +122,7 @@ export function PublicLayout({ children }) {
               {isAuthenticated && user ? (
                 <Link to={profilePath}>
                   <Button variant="primary" size="sm" leftIcon={User} className="rounded-full">
-                    Profile
+                    {profileLabel}
                   </Button>
                 </Link>
               ) : (
@@ -174,7 +180,7 @@ export function PublicLayout({ children }) {
                 <div className="pt-3 border-t border-border">
                   <Link to={profilePath} onClick={() => setMobileOpen(false)}>
                     <Button variant="primary" size="sm" leftIcon={User} className="w-full">
-                      Profile
+                      {profileLabel}
                     </Button>
                   </Link>
                 </div>

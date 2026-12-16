@@ -71,7 +71,7 @@ export function DashboardShell({
                   : ''
               } ${
                 isActive
-                  ? 'bg-primary/10 text-primary'
+                  ? 'bg-primary-container text-primary font-semibold'
                   : 'text-text-muted hover:bg-slate-100 hover:text-text-main'
               }`
             }

@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
+  Disc3,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Mail,
 } from 'lucide-react';
-import AuthSplitLayout from '../../components/auth/AuthSplitLayout';
+import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSplitLayout';
 import { useAuth } from '../../context/AuthContext';
 import { getDashboardPathByRole } from '../../utils/auth';
 
@@ -58,13 +59,20 @@ export default function LoginPage() {
     <AuthSplitLayout activeTab="login">
       {({ openRoleModal }) => (
         <div className="animate-step-enter">
-          <div className="text-center mb-5">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A]">
-              Welcome Back!
+          <div className="text-center mb-4">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-100 mb-2">
+              <Disc3 className="w-3.5 h-3.5 text-[#2563EB] animate-spin" style={{ animationDuration: '8s' }} />
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
+                Studio Sign In
+              </span>
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A]">
+              Welcome back to the stage
             </h2>
             <p className="text-xs sm:text-sm text-[#64748B] mt-1">
               Sign in to continue your SingerHire journey.
             </p>
+            <SoundWaveDivider />
           </div>
 
           {serverError && (
@@ -101,7 +109,7 @@ export default function LoginPage() {
                     }
                     if (serverError) setServerError('');
                   }}
-                  className={`w-full h-10 sm:h-11 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                  className={`w-full h-10 sm:h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                     loginErrors.identifier
                       ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                       : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'
@@ -139,7 +147,7 @@ export default function LoginPage() {
                     }
                     if (serverError) setServerError('');
                   }}
-                  className={`w-full h-10 sm:h-11 pl-10 pr-11 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                  className={`w-full h-10 sm:h-11 pl-10 pr-11 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                     loginErrors.password
                       ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                       : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'

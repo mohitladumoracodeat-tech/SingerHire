@@ -139,7 +139,7 @@ export default function SingerPortfolioPage() {
         title="Portfolio Management"
         description="Showcase your best audio, video, and live performance clips."
         actions={
-          <Button variant="primary" size="sm" leftIcon={Plus} onClick={openAdd}>
+          <Button variant="secondary" size="sm" leftIcon={Plus} onClick={openAdd}>
             Add Item
           </Button>
         }
@@ -160,10 +160,10 @@ export default function SingerPortfolioPage() {
             key={tab}
             type="button"
             onClick={() => setActiveTab(tab)}
-            className={`rounded-xl px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === tab
-                ? 'bg-primary text-white'
-                : 'border border-border bg-surface text-text-muted hover:text-text-main'
+                ? 'bg-secondary text-white shadow-xs'
+                : 'border border-border bg-surface text-text-secondary hover:bg-elevated'
             }`}
           >
             {tab}

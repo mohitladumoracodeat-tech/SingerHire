@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  Headphones,
   Loader2,
   Lock,
   Mail,
@@ -15,7 +16,7 @@ import {
   User,
   UserRound,
 } from 'lucide-react';
-import AuthSplitLayout from '../../components/auth/AuthSplitLayout';
+import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSplitLayout';
 import { evaluatePasswordStrength } from '../../utils/passwordStrength';
 import { useAuth } from '../../context/AuthContext';
 
@@ -103,12 +104,13 @@ export default function RegisterPage() {
   return (
     <AuthSplitLayout
       activeTab="register"
+      registrationCard
       topAction={
         isUserRole ? (
           <button
             type="button"
             onClick={() => setRoleModalOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#0F172A] px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#64748B] hover:text-[#0F172A] px-2 sm:px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Change Role
@@ -117,8 +119,8 @@ export default function RegisterPage() {
       }
       topEndAction={
         isUserRole ? (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#2563EB] border border-blue-100">
-            <UserRound className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full font-mono text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.12em] bg-blue-50 text-[#2563EB] border border-blue-100 whitespace-nowrap shrink-0">
+            <Headphones className="w-3.5 h-3.5" />
             User Account
           </span>
         ) : null
@@ -168,14 +170,15 @@ export default function RegisterPage() {
           </div>
         </div>
       ) : (
-        <div className="animate-step-enter">
-          <div className="mb-2.5">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#0F172A]">
-              Create Your Account
+        <div className="animate-step-enter h-full flex flex-col">
+          <div className="mb-2">
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#0F172A]">
+              Create your listener &amp; host account
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">
-              Join SingerHire and discover amazing musical talent.
+              Join SingerHire to discover, shortlist, and book verified vocalists.
             </p>
+            <SoundWaveDivider />
           </div>
 
           {serverError && (
@@ -188,9 +191,13 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-2.5">
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="flex-1 min-h-0 flex flex-col justify-between"
+          >
             {/* Full Name & City */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="user-fullname"
@@ -209,7 +216,7 @@ export default function RegisterPage() {
                       setForm({ ...form, name: e.target.value });
                       if (errors.name) setErrors({ ...errors, name: undefined });
                     }}
-                    className={`w-full h-10 pl-10 pr-3 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                    className={`w-full h-11 pl-10 pr-3 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                       errors.name
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                         : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'
@@ -239,7 +246,7 @@ export default function RegisterPage() {
                       setForm({ ...form, city: e.target.value });
                       if (errors.city) setErrors({ ...errors, city: undefined });
                     }}
-                    className={`w-full h-10 pl-10 pr-3 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                    className={`w-full h-11 pl-10 pr-3 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                       errors.city
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                         : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'
@@ -253,7 +260,7 @@ export default function RegisterPage() {
             </div>
 
             {/* Email & Mobile */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="user-email"
@@ -272,7 +279,7 @@ export default function RegisterPage() {
                       setForm({ ...form, email: e.target.value });
                       if (errors.email) setErrors({ ...errors, email: undefined });
                     }}
-                    className={`w-full h-10 pl-10 pr-3 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                    className={`w-full h-11 pl-10 pr-3 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                       errors.email
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                         : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'
@@ -302,7 +309,7 @@ export default function RegisterPage() {
                       setForm({ ...form, mobile: e.target.value });
                       if (errors.mobile) setErrors({ ...errors, mobile: undefined });
                     }}
-                    className={`w-full h-10 pl-10 pr-3 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                    className={`w-full h-11 pl-10 pr-3 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                       errors.mobile
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                         : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'
@@ -316,7 +323,7 @@ export default function RegisterPage() {
             </div>
 
             {/* Password & Confirm Password */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="user-password"
@@ -335,7 +342,7 @@ export default function RegisterPage() {
                       setForm({ ...form, password: e.target.value });
                       if (errors.password) setErrors({ ...errors, password: undefined });
                     }}
-                    className={`w-full h-10 pl-10 pr-10 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                    className={`w-full h-11 pl-10 pr-10 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                       errors.password
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                         : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'
@@ -375,7 +382,7 @@ export default function RegisterPage() {
                         setErrors({ ...errors, confirmPassword: undefined });
                       }
                     }}
-                    className={`w-full h-10 pl-10 pr-10 rounded-xl bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                    className={`w-full h-11 pl-10 pr-10 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
                       errors.confirmPassword
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
                         : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'

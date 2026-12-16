@@ -16,10 +16,16 @@ const PER_PAGE = 10;
 
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState(getAllReviewsForAdmin);
+  const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
   const [modalAction, setModalAction] = useState(null); // { id, status }
   const [reason, setReason] = useState('');
   const [toast, setToast] = useState(null);
+
+  const filteredReviews =
+    statusFilter === 'All'
+      ? reviews
+      : reviews.filter((r) => r.moderationStatus === statusFilter);
 
   const handleModerate = (id, status, modReason = '') => {
     moderateReview(id, status, modReason);
@@ -94,6 +100,40 @@ export default function AdminReviewsPage() {
         description="Approve, flag, or hide client-submitted reviews."
       />
 
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: 'All', label: `All (${reviews.length})` },
+          {
+            key: 'Flagged',
+            label: `Flagged (${reviews.filter((r) => r.moderationStatus === 'Flagged').length})`,
+          },
+          {
+            key: 'Approved',
+            label: `Published (${reviews.filter((r) => r.moderationStatus === 'Approved').length})`,
+          },
+          {
+            key: 'Hidden',
+            label: `Hidden (${reviews.filter((r) => r.moderationStatus === 'Hidden').length})`,
+          },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => {
+              setStatusFilter(tab.key);
+              setPage(1);
+            }}
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              statusFilter === tab.key
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border bg-surface text-text-secondary hover:bg-elevated'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {toast && (
         <Toast
           type={toast.type}
@@ -104,21 +144,21 @@ export default function AdminReviewsPage() {
       )}
 
       {(() => {
-        const totalPages = Math.max(1, Math.ceil(reviews.length / PER_PAGE));
+        const totalPages = Math.max(1, Math.ceil(filteredReviews.length / PER_PAGE));
         const safePage = Math.min(page, totalPages);
-        const paginated = reviews.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
+        const paginated = filteredReviews.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
         return (
           <>
             <DataTable
               columns={columns}
               data={paginated}
               emptyTitle="No user-submitted reviews yet"
-              emptyDescription="Reviews submitted by clients for completed bookings will appear here."
+              emptyDescription="Reviews matching this filter will appear here."
             />
             <Pagination
               currentPage={safePage}
               totalPages={totalPages}
-              totalItems={reviews.length}
+              totalItems={filteredReviews.length}
               pageSize={PER_PAGE}
               onPageChange={setPage}
             />

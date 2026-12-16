@@ -13,6 +13,8 @@ import {
   LogOut,
 } from 'lucide-react';
 import { DashboardShell } from './DashboardShell';
+import { useAuth } from '../../context/AuthContext';
+import { getSingerProfileData } from '../../utils/singerData';
 
 const SINGER_NAV_ITEMS = [
   { to: '/singer/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -28,14 +30,21 @@ const SINGER_NAV_ITEMS = [
   { label: 'Logout', icon: LogOut, action: 'logout' },
 ];
 
-export function SingerLayout({ profileStatus = 'Approved', children }) {
+export function SingerLayout({ profileStatus, children }) {
+  const { user } = useAuth();
+  const profile = user ? getSingerProfileData(user) : null;
+  const resolvedStatus = profileStatus || profile?.status || user?.status || 'Pending Review';
+  const resolvedName = profile?.stageName || user?.name || 'Singer';
+  const resolvedSubtitle =
+    resolvedStatus === 'Approved' ? 'Verified Vocalist' : 'Artist Account';
+
   return (
     <DashboardShell
       roleLabel="Singer Studio"
       navItems={SINGER_NAV_ITEMS}
-      userName="Aarav Mehta"
-      userSubtitle="Verified Vocalist"
-      statusBadge={profileStatus}
+      userName={resolvedName}
+      userSubtitle={resolvedSubtitle}
+      statusBadge={resolvedStatus}
       showCollapsedTooltips
     >
       {children || <Outlet />}

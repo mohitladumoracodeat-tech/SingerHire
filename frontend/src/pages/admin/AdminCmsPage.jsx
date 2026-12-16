@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, Card, Input, Modal, PageHeader, Toast } from '../../components/common';
 import { getCmsData, saveCmsData } from '../../utils/adminData';
 
@@ -26,11 +27,60 @@ export default function AdminCmsPage() {
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <PageHeader
-        title="CMS Management"
-        description="Manage homepage copy, about text, and public contact details."
+        title="CMS & Public Pages"
+        description="Manage homepage copy, FAQ knowledge base, and public legal/contact details."
       />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="rounded-[18px] border border-border bg-surface p-5 shadow-xs flex flex-col justify-between gap-3">
+          <div>
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-success text-xs font-semibold">
+              Published
+            </span>
+            <h2 className="text-base font-bold text-text-main mt-3">Homepage Content</h2>
+            <p className="text-xs text-text-muted mt-1">
+              Hero headline, about intro, and public contact details below.
+            </p>
+          </div>
+          <Link to="/" className="text-xs font-semibold text-primary hover:underline">
+            View Live Homepage &rarr;
+          </Link>
+        </div>
+
+        <div className="rounded-[18px] border border-border bg-surface p-5 shadow-xs flex flex-col justify-between gap-3">
+          <div>
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-success text-xs font-semibold">
+              Published
+            </span>
+            <h2 className="text-base font-bold text-text-main mt-3">FAQ Knowledge Base</h2>
+            <p className="text-xs text-text-muted mt-1">
+              Categorized questions across User, Singer, Hiring, and Account.
+            </p>
+          </div>
+          <Link to="/faq" className="text-xs font-semibold text-primary hover:underline">
+            View Public FAQ &rarr;
+          </Link>
+        </div>
+
+        <div className="rounded-[18px] border border-border bg-surface p-5 shadow-xs flex flex-col justify-between gap-3">
+          <div>
+            <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary text-xs font-semibold">
+              Legal Docs
+            </span>
+            <h2 className="text-base font-bold text-text-main mt-3">
+              Terms, Privacy &amp; Cancellation
+            </h2>
+            <p className="text-xs text-text-muted mt-1">
+              Public marketplace terms, privacy policy, and refund rules.
+            </p>
+          </div>
+          <Link to="/terms" className="text-xs font-semibold text-primary hover:underline">
+            View Legal Pages &rarr;
+          </Link>
+        </div>
+      </div>
 
       {toast && (
         <Toast

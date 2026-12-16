@@ -5,8 +5,8 @@ import { StarRating } from './StarRating';
 
 export function SingerCard({ singer, isFavourite = false, onToggleFavourite }) {
   return (
-    <div className="group rounded-2xl border border-border bg-surface shadow-xs overflow-hidden transition-all duration-150 hover:shadow-md hover:border-slate-300 flex flex-col">
-      <div className="relative aspect-[4/4] w-full overflow-hidden bg-slate-100">
+    <div className="group rounded-[18px] border border-border bg-surface shadow-xs overflow-hidden transition-all duration-150 hover:shadow-md hover:border-border-strong flex flex-col">
+      <div className="relative h-56 w-full overflow-hidden bg-slate-100">
         <img
           src={singer.avatar}
           alt={singer.name}
@@ -73,7 +73,7 @@ export function SingerCard({ singer, isFavourite = false, onToggleFavourite }) {
         <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] text-text-muted">Starting from</p>
-            <p className="text-sm font-bold text-text-main">
+            <p className="text-sm font-bold text-text-main tabular-nums">
               ₹{singer.startingFee.toLocaleString('en-IN')}
             </p>
           </div>

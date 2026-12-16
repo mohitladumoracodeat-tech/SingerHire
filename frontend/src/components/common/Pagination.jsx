@@ -40,7 +40,7 @@ export function Pagination({
             key={page}
             type="button"
             onClick={() => onPageChange?.(page)}
-            className={`h-8 min-w-8 rounded-lg px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 cursor-pointer ${
+            className={`h-8 min-w-8 rounded-[10px] px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 cursor-pointer ${
               page === currentPage
                 ? 'bg-primary text-white shadow-xs'
                 : 'border border-border bg-surface text-text-secondary hover:bg-elevated hover:text-text-main'

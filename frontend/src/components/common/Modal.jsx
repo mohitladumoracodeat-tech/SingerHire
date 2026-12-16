@@ -36,7 +36,7 @@ export function Modal({
       aria-modal="true"
     >
       <div
-        className={`w-full ${SIZE_CLASSES[size] || SIZE_CLASSES.md} rounded-2xl border border-border bg-surface shadow-xl overflow-hidden`}
+        className={`w-full ${SIZE_CLASSES[size] || SIZE_CLASSES.md} rounded-[20px] border border-border bg-surface shadow-xl overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {(title || onClose) && (
@@ -56,7 +56,7 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-text-muted hover:bg-slate-100 hover:text-text-main cursor-pointer"
+                className="rounded-[10px] p-1.5 text-text-muted hover:bg-slate-100 hover:text-text-main cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>

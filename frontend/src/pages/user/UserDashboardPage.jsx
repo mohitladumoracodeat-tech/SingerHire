@@ -11,7 +11,6 @@ import {
 import {
   Badge,
   Button,
-  Card,
   DataTable,
   PageHeader,
   SectionHeader,
@@ -60,28 +59,66 @@ export default function UserDashboardPage() {
         title={`Welcome back, ${user?.name || 'User'}`}
         description="Track your hiring requests, saved singers, and upcoming events."
         actions={
-          <Link to="/explore-singers">
-            <Button variant="primary" leftIcon={Compass}>
-              Explore Singers
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link to="/user/compare">
+              <Button variant="outline" size="sm">
+                Compare Shortlist
+              </Button>
+            </Link>
+            <Link to="/user/hire">
+              <Button variant="primary" size="sm" leftIcon={Compass}>
+                New Hire Request
+              </Button>
+            </Link>
+          </div>
         }
       />
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <Card title="Total Requests" icon={CalendarCheck}>
-          <p className="text-3xl font-bold text-text-main">{totalCount}</p>
-        </Card>
-        <Card title="Pending" icon={Clock}>
-          <p className="text-3xl font-bold text-warning">{pendingCount}</p>
-        </Card>
-        <Card title="Accepted" icon={CheckCircle2}>
-          <p className="text-3xl font-bold text-success">{acceptedCount}</p>
-        </Card>
-        <Card title="Saved Singers" icon={Heart}>
-          <p className="text-3xl font-bold text-primary">{savedCount}</p>
-        </Card>
+      {/* Stitch KPI Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Total Requests</span>
+            <span className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center">
+              <CalendarCheck className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-3xl font-bold text-text-main tabular-nums">{totalCount}</p>
+          <span className="text-xs text-text-muted">All submitted enquiries</span>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Pending</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 text-warning flex items-center justify-center">
+              <Clock className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-3xl font-bold text-warning tabular-nums">{pendingCount}</p>
+          <span className="text-xs text-text-muted">Awaiting singer response</span>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Accepted</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-success flex items-center justify-center">
+              <CheckCircle2 className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-3xl font-bold text-success tabular-nums">{acceptedCount}</p>
+          <span className="text-xs text-text-muted">Confirmed bookings</span>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Saved Singers</span>
+            <span className="w-9 h-9 rounded-xl bg-secondary-container text-secondary flex items-center justify-center">
+              <Heart className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-3xl font-bold text-secondary tabular-nums">{savedCount}</p>
+          <span className="text-xs text-text-muted">Shortlisted vocalists</span>
+        </div>
       </div>
 
       {/* Quick Actions */}

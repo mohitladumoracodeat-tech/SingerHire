@@ -31,7 +31,9 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import SingerOnboardingPage from './pages/auth/SingerOnboardingPage';
 import AccessDeniedPage from './pages/auth/AccessDeniedPage';
 import UserDashboardPage from './pages/user/UserDashboardPage';
+import UserExplorePage from './pages/user/UserExplorePage';
 import UserFavouritesPage from './pages/user/UserFavouritesPage';
+import UserComparePage from './pages/user/UserComparePage';
 import UserRequestsPage from './pages/user/UserRequestsPage';
 import UserRequestDetailPage from './pages/user/UserRequestDetailPage';
 import HireRequestPage from './pages/user/HireRequestPage';
@@ -39,6 +41,7 @@ import UserReviewsPage from './pages/user/UserReviewsPage';
 import UserProfilePage from './pages/user/UserProfilePage';
 import UserSettingsPage from './pages/user/UserSettingsPage';
 import UserSupportPage from './pages/user/UserSupportPage';
+import UserSupportDetailPage from './pages/user/UserSupportDetailPage';
 import SingerDashboardPage from './pages/singer/SingerDashboardPage';
 import SingerProfilePagePanel from './pages/singer/SingerProfilePage';
 import SingerPortfolioPage from './pages/singer/SingerPortfolioPage';
@@ -49,6 +52,7 @@ import SingerReviewsPage from './pages/singer/SingerReviewsPage';
 import SingerInsightsPage from './pages/singer/SingerInsightsPage';
 import SingerSettingsPage from './pages/singer/SingerSettingsPage';
 import SingerSupportPage from './pages/singer/SingerSupportPage';
+import SingerPendingApprovalPage from './pages/singer/SingerPendingApprovalPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminSingersPage from './pages/admin/AdminSingersPage';
@@ -96,14 +100,18 @@ const router = createBrowserRouter(
       <Route element={<ProtectedRoute allowedRoles={['user']} />}>
         <Route path="/user" element={<UserLayout />}>
           <Route path="dashboard" element={<UserDashboardPage />} />
+          <Route path="explore" element={<UserExplorePage />} />
           <Route path="favourites" element={<UserFavouritesPage />} />
+          <Route path="compare" element={<UserComparePage />} />
           <Route path="requests" element={<UserRequestsPage />} />
           <Route path="requests/:requestId" element={<UserRequestDetailPage />} />
+          <Route path="hire" element={<HireRequestPage />} />
           <Route path="hire-request/:singerId" element={<HireRequestPage />} />
           <Route path="reviews" element={<UserReviewsPage />} />
           <Route path="profile" element={<UserProfilePage />} />
           <Route path="settings" element={<UserSettingsPage />} />
           <Route path="support" element={<UserSupportPage />} />
+          <Route path="support/:ticketId" element={<UserSupportDetailPage />} />
         </Route>
       </Route>
 
@@ -120,6 +128,7 @@ const router = createBrowserRouter(
           <Route path="insights" element={<SingerInsightsPage />} />
           <Route path="settings" element={<SingerSettingsPage />} />
           <Route path="support" element={<SingerSupportPage />} />
+          <Route path="pending-approval" element={<SingerPendingApprovalPage />} />
         </Route>
       </Route>
 

@@ -21,7 +21,7 @@ export function Drawer({
 
   if (!isOpen) return null;
 
-  const sideClass = position === 'left' ? 'left-0' : 'right-0';
+  const sideClass = position === 'left' ? 'left-0 rounded-r-[20px]' : 'right-0 rounded-l-[20px]';
 
   return (
     <div
@@ -47,7 +47,7 @@ export function Drawer({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="rounded-lg p-1.5 text-text-muted hover:bg-slate-100 hover:text-text-main cursor-pointer"
+            className="rounded-[10px] p-1.5 text-text-muted hover:bg-slate-100 hover:text-text-main cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>

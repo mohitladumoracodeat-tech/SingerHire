@@ -67,27 +67,61 @@ export default function AdminDashboardPage() {
         description="Platform overview, registrations, singer approvals, and booking activity."
       />
 
-      {/* KPI Cards */}
+      {/* Stitch KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card title="Total Users" icon={Users}>
-          <p className="text-2xl font-bold text-text-main">{users.length}</p>
-        </Card>
-        <Card title="Total Singers" icon={Mic2}>
-          <p className="text-2xl font-bold text-primary">{singers.length}</p>
-        </Card>
-        <Card title="Pending Approvals" icon={Clock}>
-          <p className="text-2xl font-bold text-warning">
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Total Users</span>
+            <span className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center">
+              <Users className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-2xl font-bold text-text-main tabular-nums">{users.length}</p>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Total Singers</span>
+            <span className="w-9 h-9 rounded-xl bg-secondary-container text-secondary flex items-center justify-center">
+              <Mic2 className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-2xl font-bold text-primary tabular-nums">{singers.length}</p>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Pending Approvals</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 text-warning flex items-center justify-center">
+              <Clock className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-2xl font-bold text-warning tabular-nums">
             {pendingApprovals.length}
           </p>
-        </Card>
-        <Card title="Total Requests" icon={CalendarCheck}>
-          <p className="text-2xl font-bold text-text-main">{requests.length}</p>
-        </Card>
-        <Card title="Completed" icon={CheckCircle2}>
-          <p className="text-2xl font-bold text-success">
+        </div>
+
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Total Requests</span>
+            <span className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center">
+              <CalendarCheck className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-2xl font-bold text-text-main tabular-nums">{requests.length}</p>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[18px] p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-text-muted">Completed</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-success flex items-center justify-center">
+              <CheckCircle2 className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-display text-2xl font-bold text-success tabular-nums">
             {completedRequests.length}
           </p>
-        </Card>
+        </div>
       </div>
 
       {/* Quick Links */}

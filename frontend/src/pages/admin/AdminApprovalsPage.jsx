@@ -19,14 +19,19 @@ const PER_PAGE = 10;
 
 export default function AdminApprovalsPage() {
   const [singers, setSingers] = useState(getAllSingersForAdmin);
+  const [statusTab, setStatusTab] = useState('All');
   const [page, setPage] = useState(1);
   const [modalAction, setModalAction] = useState(null); // { singer, status }
   const [reason, setReason] = useState('');
   const [toast, setToast] = useState(null);
 
-  const pendingList = singers.filter(
+  const allPending = singers.filter(
     (s) => s.status === 'Pending' || s.status === 'Changes Requested'
   );
+  const pendingList =
+    statusTab === 'All'
+      ? allPending
+      : allPending.filter((s) => s.status === statusTab);
 
   const handleApprove = (singer) => {
     updateSingerStatusByAdmin(singer.id, 'Approved');
@@ -69,6 +74,36 @@ export default function AdminApprovalsPage() {
         title="Singer Approvals"
         description="Review pending singer applications, approve profiles, or request changes."
       />
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+        {[
+          { key: 'All', label: `All (${allPending.length})` },
+          {
+            key: 'Pending',
+            label: `Pending (${allPending.filter((s) => s.status === 'Pending').length})`,
+          },
+          {
+            key: 'Changes Requested',
+            label: `Changes Requested (${allPending.filter((s) => s.status === 'Changes Requested').length})`,
+          },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => {
+              setStatusTab(tab.key);
+              setPage(1);
+            }}
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              statusTab === tab.key
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border bg-surface text-text-secondary hover:bg-elevated'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       {toast && (
         <Toast

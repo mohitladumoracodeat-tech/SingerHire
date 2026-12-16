@@ -140,7 +140,7 @@ export function Select({
       </div>
 
       {open && (
-        <div className="absolute z-40 mt-1.5 w-full rounded-xl border border-border bg-surface shadow-lg overflow-hidden">
+        <div className="absolute z-40 mt-1.5 w-full rounded-2xl border border-border bg-surface shadow-lg overflow-hidden">
           {searchable && (
             <div className="p-2 border-b border-border flex items-center gap-2">
               <Search className="h-4 w-4 text-text-muted shrink-0" />

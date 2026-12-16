@@ -1,4 +1,5 @@
-import { Card, EmptyState, PageHeader, StarRating } from '../../components/common';
+import { Star } from 'lucide-react';
+import { EmptyState, PageHeader, StarRating } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { SINGERS } from '../../data/singers';
 import { resolveSingerProfileId } from '../../utils/hiringRequests';
@@ -28,46 +29,76 @@ export default function SingerReviewsPage() {
         ).toFixed(1)
       : '0.0';
 
+  const breakdown = [5, 4, 3, 2, 1].map((stars) => {
+    const count = allReviews.filter((r) => Math.round(r.rating) === stars).length;
+    const pct = allReviews.length > 0 ? Math.round((count / allReviews.length) * 100) : 0;
+    return { stars, count, pct };
+  });
+
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <PageHeader
         title="Client Reviews"
         description="View ratings and feedback from completed events."
       />
 
-      <Card>
-        <div className="flex items-center gap-4">
-          <p className="text-4xl font-bold text-text-main">{avg}</p>
-          <div>
-            <StarRating rating={Number(avg)} size="lg" />
-            <p className="text-xs text-text-muted mt-1">
-              Based on {allReviews.length} review(s)
-            </p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Rating Summary */}
+        <section className="lg:col-span-4 rounded-[20px] border border-border bg-surface p-6 shadow-xs space-y-4">
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-display text-4xl font-bold text-text-main tabular-nums">
+              {avg}
+            </span>
+            <span className="text-sm text-text-muted">
+              out of 5 ({allReviews.length} reviews)
+            </span>
           </div>
-        </div>
-      </Card>
-
-      {allReviews.length === 0 ? (
-        <EmptyState
-          title="No reviews yet"
-          description="Completed bookings with client feedback will appear here."
-        />
-      ) : (
-        <div className="space-y-4">
-          {allReviews.map((rev) => (
-            <Card key={rev.id}>
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-text-main">
-                  {rev.author}
-                </p>
-                <span className="text-xs text-text-muted">{rev.date}</span>
+          <StarRating rating={Number(avg)} size="lg" />
+          <div className="space-y-2 pt-2 border-t border-border text-xs font-medium tabular-nums">
+            {breakdown.map((row) => (
+              <div key={row.stars} className="flex items-center gap-2.5">
+                <span className="w-8 text-text-secondary">{row.stars} ★</span>
+                <div className="flex-1 h-2 rounded-full bg-elevated overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-warning"
+                    style={{ width: `${row.pct}%` }}
+                  />
+                </div>
+                <span className="w-6 text-right text-text-muted">{row.count}</span>
               </div>
-              <StarRating rating={rev.rating} className="mt-1" />
-              <p className="mt-2 text-sm text-text-muted">{rev.comment}</p>
-            </Card>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        </section>
+
+        {/* Review List */}
+        <section className="lg:col-span-8 space-y-4">
+          {allReviews.length === 0 ? (
+            <EmptyState
+              title="No reviews yet"
+              description="Completed bookings with client feedback will appear here."
+            />
+          ) : (
+            allReviews.map((rev) => (
+              <article
+                key={rev.id}
+                className="rounded-[20px] border border-border bg-surface p-6 shadow-xs space-y-2"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-text-main">{rev.author}</p>
+                    <p className="text-xs text-text-muted tabular-nums">{rev.date}</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-warning text-xs font-semibold tabular-nums">
+                    <Star className="h-3.5 w-3.5 fill-current" />
+                    {Number(rev.rating).toFixed(1)}
+                  </span>
+                </div>
+                <p className="text-sm text-text-secondary leading-relaxed">{rev.comment}</p>
+              </article>
+            ))
+          )}
+        </section>
+      </div>
     </div>
   );
 }

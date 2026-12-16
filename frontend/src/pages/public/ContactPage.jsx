@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Mail, MapPin, Phone } from 'lucide-react';
-import { Button, Card, Input, PageHeader, Toast } from '../../components/common';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Mail, MapPin, Phone } from 'lucide-react';
+import { Button, Input, Toast } from '../../components/common';
 
 export default function ContactPage() {
   const [form, setForm] = useState({
@@ -37,11 +38,19 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      <PageHeader
-        title="Contact Us"
-        description="Have questions about booking a singer or joining our platform? Reach out to us."
-      />
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      <div>
+        <span className="inline-flex items-center px-3 py-1 rounded-full bg-primary-container text-primary text-xs font-semibold mb-3">
+          Support &amp; Enquiries
+        </span>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-text-main">
+          Contact Us
+        </h1>
+        <p className="mt-2 text-base text-text-muted max-w-2xl">
+          Have questions about booking a singer, corporate events, or joining our
+          verified artist roster? Reach out to our team.
+        </p>
+      </div>
 
       {submitted && (
         <Toast
@@ -52,8 +61,10 @@ export default function ContactPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2" title="Send a Message">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Form Card */}
+        <div className="lg:col-span-7 rounded-[20px] border border-border bg-surface p-6 sm:p-8 shadow-xs">
+          <h2 className="text-xl font-bold text-text-main mb-5">Send a Message</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
@@ -72,6 +83,7 @@ export default function ContactPage() {
                 error={errors.email}
               />
             </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="Phone (Optional)"
@@ -87,12 +99,13 @@ export default function ContactPage() {
                 error={errors.subject}
               />
             </div>
+
             <div>
               <label className="block text-sm font-medium text-text-main mb-1.5">
                 Message
               </label>
               <textarea
-                rows={4}
+                rows={5}
                 placeholder="Tell us how we can help..."
                 value={form.message}
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
@@ -108,37 +121,73 @@ export default function ContactPage() {
                 </p>
               )}
             </div>
-            <Button type="submit" variant="primary">
+
+            <Button type="submit" variant="primary" size="md">
               Send Message
             </Button>
           </form>
-        </Card>
+        </div>
 
-        <Card title="Contact Information">
-          <div className="space-y-4 text-sm text-text-muted">
-            <div className="flex items-start gap-3">
-              <Mail className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+        {/* Contact Info & Instant Answer */}
+        <aside className="lg:col-span-5 flex flex-col gap-6">
+          <div className="rounded-[20px] border border-border bg-surface p-6 sm:p-7 shadow-xs flex flex-col gap-5">
+            <h2 className="text-lg font-bold text-text-main">Contact Information</h2>
+
+            <div className="flex items-start gap-3.5">
+              <span className="w-10 h-10 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
+                <Mail className="h-5 w-5" />
+              </span>
               <div>
-                <p className="font-medium text-text-main">Email</p>
-                <p>hello@singerhire.com</p>
+                <p className="text-xs font-semibold text-text-muted">Support Email</p>
+                <p className="text-sm font-semibold text-text-main mt-0.5">
+                  hello@singerhire.com
+                </p>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <Phone className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+
+            <div className="flex items-start gap-3.5">
+              <span className="w-10 h-10 rounded-xl bg-secondary-container text-secondary flex items-center justify-center shrink-0">
+                <Phone className="h-5 w-5" />
+              </span>
               <div>
-                <p className="font-medium text-text-main">Phone</p>
-                <p>+91 98765 43210</p>
+                <p className="text-xs font-semibold text-text-muted">Booking Concierge</p>
+                <p className="text-sm font-semibold text-text-main mt-0.5 tabular-nums">
+                  +91 98765 43210
+                </p>
+                <p className="text-xs text-text-muted">Mon–Fri, 10:00 AM – 7:00 PM IST</p>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <MapPin className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+
+            <div className="flex items-start gap-3.5">
+              <span className="w-10 h-10 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
+                <MapPin className="h-5 w-5" />
+              </span>
               <div>
-                <p className="font-medium text-text-main">Office</p>
-                <p>Mumbai, Maharashtra, India</p>
+                <p className="text-xs font-semibold text-text-muted">Office</p>
+                <p className="text-sm text-text-main mt-0.5">
+                  Mumbai, Maharashtra, India
+                </p>
               </div>
             </div>
           </div>
-        </Card>
+
+          <div className="rounded-[20px] border border-purple-200/70 bg-secondary-container p-6 flex flex-col gap-3">
+            <h3 className="text-base font-bold text-text-main">
+              Need an instant answer?
+            </h3>
+            <p className="text-sm text-text-secondary leading-relaxed">
+              Browse our categorized FAQ for guides on hiring requests, artist
+              verification, and cancellations.
+            </p>
+            <Link
+              to="/faq"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline"
+            >
+              <span>Visit FAQ Center</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </aside>
       </div>
     </div>
   );

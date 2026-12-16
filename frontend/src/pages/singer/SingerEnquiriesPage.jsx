@@ -111,10 +111,10 @@ export default function SingerEnquiriesPage() {
             key={tab}
             type="button"
             onClick={() => setActiveTab(tab)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === tab
-                ? 'bg-primary text-white'
-                : 'border border-border bg-surface text-text-muted hover:text-text-main'
+                ? 'bg-secondary text-white shadow-xs'
+                : 'border border-border bg-surface text-text-secondary hover:bg-elevated'
             }`}
           >
             {tab}
@@ -137,10 +137,10 @@ export default function SingerEnquiriesPage() {
                   setSelected(req);
                   setInternalNote(req.singerNote || '');
                 }}
-                className={`rounded-2xl border p-4 cursor-pointer transition-colors ${
+                className={`rounded-[18px] border p-4 cursor-pointer transition-colors ${
                   selected?.id === req.id
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border bg-surface hover:border-primary/40'
+                    ? 'border-secondary bg-secondary-container/60'
+                    : 'border-border bg-surface hover:border-secondary/40'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

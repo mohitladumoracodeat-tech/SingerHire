@@ -22,6 +22,7 @@ import {
 import { SINGERS } from '../../data/singers';
 import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
 import { getPublicSingerOverrides } from '../../utils/singerData';
+import heroConcertImg from '../../assets/hero-concert.jpg';
 
 export default function SingerProfilePage() {
   const { id } = useParams();
@@ -67,11 +68,16 @@ export default function SingerProfilePage() {
       )}
 
       {/* Cover & Header */}
-      <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-xs">
-        <div className="h-48 sm:h-64 w-full bg-elevated overflow-hidden">
+      <div className="rounded-[20px] border border-border bg-surface overflow-hidden shadow-xs">
+        <div className="h-48 sm:h-64 w-full bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#4C1D95] overflow-hidden">
           <img
-            src={singer.coverImage}
+            src={singer.coverImage || heroConcertImg}
             alt={`${singer.name} cover`}
+            onError={(e) => {
+              if (e.currentTarget.src !== heroConcertImg) {
+                e.currentTarget.src = heroConcertImg;
+              }
+            }}
             className="h-full w-full object-cover"
           />
         </div>

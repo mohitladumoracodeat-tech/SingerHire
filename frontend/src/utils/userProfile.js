@@ -62,21 +62,36 @@ export function saveUserSettings(userId, settings) {
   }
 }
 
+export function getSupportTickets(userId) {
+  try {
+    const raw = localStorage.getItem(SUPPORT_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return list.filter((t) => !userId || t.userId === userId);
+  } catch {
+    return [];
+  }
+}
+
+export function getSupportTicketById(userId, ticketId) {
+  return getSupportTickets(userId).find((t) => t.id === ticketId) || null;
+}
+
 export function saveSupportTicket(userId, ticket) {
   try {
     const raw = localStorage.getItem(SUPPORT_KEY);
     const list = raw ? JSON.parse(raw) : [];
-    const next = [
-      {
-        id: `sup-${Date.now()}`,
-        userId,
-        ...ticket,
-        createdAt: new Date().toISOString().slice(0, 10),
-      },
-      ...list,
-    ];
+    const created = {
+      id: `sup-${Date.now()}`,
+      reference: `SUP-${Math.floor(100 + Math.random() * 900)}`,
+      status: 'Open',
+      userId,
+      ...ticket,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    const next = [created, ...list];
     localStorage.setItem(SUPPORT_KEY, JSON.stringify(next));
+    return created;
   } catch {
-    // ignore storage errors
+    return null;
   }
 }

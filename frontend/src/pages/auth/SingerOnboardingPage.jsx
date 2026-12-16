@@ -23,7 +23,7 @@ import {
   Sliders,
   User,
 } from 'lucide-react';
-import AuthSplitLayout from '../../components/auth/AuthSplitLayout';
+import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSplitLayout';
 import { evaluatePasswordStrength } from '../../utils/passwordStrength';
 import { Badge } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
@@ -268,16 +268,22 @@ export default function SingerOnboardingPage() {
   return (
     <AuthSplitLayout
       activeTab="register"
-      wide
+      registrationCard
       topAction={
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#0F172A] px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#64748B] hover:text-[#0F172A] px-2 sm:px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           {step === 1 ? 'Change Role' : 'Previous Step'}
         </button>
+      }
+      topEndAction={
+        <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full font-mono text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.12em] bg-purple-50 text-[#7C3AED] border border-purple-100 whitespace-nowrap shrink-0">
+          <Mic className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+          Singer Studio • 0{step}/06
+        </span>
       }
       roleModalOpen={roleModalOpen}
       onRoleModalChange={setRoleModalOpen}
@@ -307,7 +313,7 @@ export default function SingerOnboardingPage() {
                       {isCompleted ? <Check className="w-3.5 h-3.5" /> : s.id}
                     </div>
                     <span
-                      className={`hidden sm:block text-[10px] font-semibold mt-1 ${
+                      className={`hidden sm:block font-mono text-[10px] font-semibold mt-1 ${
                         isCurrent
                           ? 'text-[#7C3AED]'
                           : isCompleted
@@ -335,6 +341,8 @@ export default function SingerOnboardingPage() {
             })}
           </div>
         </div>
+
+        <SoundWaveDivider />
 
         {serverError && (
           <div
@@ -1069,11 +1077,11 @@ export default function SingerOnboardingPage() {
           )}
 
           {/* Singer Onboarding Navigation Footer Buttons */}
-          <div className="flex items-center justify-between gap-3 mt-4 pt-3.5 border-t border-[#E2E8F0]">
+          <div className="flex items-center justify-between gap-2 sm:gap-3 mt-4 pt-3.5 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={handleBack}
-              className="h-10 px-4 rounded-xl font-semibold text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] transition-all flex items-center gap-1.5 cursor-pointer"
+              className="h-10 px-3 sm:px-4 rounded-xl font-semibold text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
@@ -1084,7 +1092,7 @@ export default function SingerOnboardingPage() {
                 key="singer-next-btn"
                 type="button"
                 onClick={handleNext}
-                className="h-10 px-5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 shadow-md shadow-purple-600/20 active:scale-[0.99] transition-all flex items-center gap-1.5 cursor-pointer"
+                className="h-10 px-4 sm:px-5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 shadow-md shadow-purple-600/20 active:scale-[0.99] transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
                 <span>Continue</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1095,7 +1103,7 @@ export default function SingerOnboardingPage() {
                 type="button"
                 disabled={loading}
                 onClick={handleSubmit}
-                className="h-10 px-5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 shadow-lg shadow-purple-600/25 active:scale-[0.99] transition-all flex items-center gap-1.5 disabled:opacity-70 cursor-pointer"
+                className="h-10 px-3.5 sm:px-5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 shadow-lg shadow-purple-600/25 active:scale-[0.99] transition-all flex items-center gap-1.5 whitespace-nowrap disabled:opacity-70 cursor-pointer"
               >
                 {loading ? (
                   <>
@@ -1104,7 +1112,8 @@ export default function SingerOnboardingPage() {
                   </>
                 ) : (
                   <>
-                    <span>Complete Singer Registration</span>
+                    <span className="sm:hidden">Submit Profile</span>
+                    <span className="hidden sm:inline">Complete Singer Registration</span>
                     <CheckCircle2 className="w-4 h-4" />
                   </>
                 )}

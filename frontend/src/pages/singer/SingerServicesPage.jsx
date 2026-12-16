@@ -151,9 +151,9 @@ export default function SingerServicesPage() {
               }
             >
               <p className="text-sm text-text-muted">{srv.description}</p>
-              <p className="mt-4 text-lg font-bold text-primary">
+              <p className="mt-4 font-display text-xl font-bold text-secondary tabular-nums">
                 ₹{Number(srv.price).toLocaleString('en-IN')}{' '}
-                <span className="text-xs font-normal text-text-muted">
+                <span className="font-sans text-xs font-normal text-text-muted">
                   / {srv.unit}
                 </span>
               </p>

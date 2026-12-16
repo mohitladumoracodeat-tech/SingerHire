@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowDown,
   ArrowRight,
   CheckCircle2,
   Compass,
+  MapPin,
   Mic2,
   Music,
+  Search,
   ShieldCheck,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import {
   Button,
@@ -23,11 +25,12 @@ import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
 import heroConcertImg from '../../assets/hero-concert.jpg';
 import { useAuth } from '../../context/AuthContext';
 
-const HERO_IMAGE = heroConcertImg;
-
 export default function HomePage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [favourites, setFavourites] = useState(getFavouriteIds);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchCity, setSearchCity] = useState('');
 
   const featuredSingers = SINGERS.filter((s) => s.featured);
 
@@ -35,44 +38,73 @@ export default function HomePage() {
     setFavourites(toggleFavouriteId(id));
   };
 
-  const scrollToNextSection = () => {
-    const el = document.getElementById('featured-singers');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+  const handleHeroSearch = (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (searchCity.trim()) params.set('city', searchCity.trim());
+    const qs = params.toString();
+    navigate(qs ? `/explore-singers?${qs}` : '/explore-singers');
   };
 
   return (
-    <div>
-      {/* Light-Theme Hero Section */}
-      <section
-        className="relative min-h-screen flex items-center overflow-hidden border-b border-border bg-surface"
-        style={{
-          backgroundImage: `url(${HERO_IMAGE})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center right',
-        }}
-      >
-        {/* Light Gradient Overlay for Crisp Dark Text Readability */}
-        <div className="absolute inset-0 bg-linear-to-r from-white via-white/80 to-white/15" />
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-28 pb-20">
-          <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/95 px-3.5 py-1 text-xs font-semibold text-primary shadow-xs mb-6">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Curated Live Vocalists &amp; Stage Performers
+    <div className="bg-background">
+      {/* Stitch Editorial 12-Column Hero Section */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-28 pb-14 lg:pt-32 lg:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-7 flex flex-col gap-6">
+            <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-secondary-container text-secondary border border-purple-200/70">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="text-xs font-semibold">
+                2,400+ Verified Independent &amp; Pro Vocalists
+              </span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-text-main leading-[1.1]">
-              Find Your Perfect Voice for Every Occasion
+            <h1 className="text-3xl sm:text-5xl lg:text-[3.35rem] font-bold tracking-tight text-text-main leading-[1.12]">
+              Book unforgettable voices for every stage and celebration.
             </h1>
 
-            <p className="mt-5 max-w-lg text-base sm:text-lg text-text-secondary leading-relaxed">
-              Discover verified playback singers, Sufi ensembles, classical
-              maestros, and live bands. Audition portfolios, compare packages,
-              and hire unforgettable talent for your celebration.
+            <p className="text-base sm:text-lg text-text-muted max-w-xl leading-relaxed">
+              Discover curated playback, Sufi, classical, and live band singers.
+              Audition studio portfolios, compare transparent pricing, and send
+              direct hiring requests in minutes.
             </p>
 
-            <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+            {/* Singer Discovery Search Bar */}
+            <form
+              onSubmit={handleHeroSearch}
+              className="bg-surface border border-border rounded-2xl p-2 shadow-md flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+            >
+              <div className="flex-1 flex items-center gap-2.5 px-3 py-2">
+                <Search className="h-4 w-4 text-text-muted shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Genre, singer name, or language..."
+                  aria-label="Search singers"
+                  className="w-full border-0 p-0 bg-transparent text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:ring-0"
+                />
+              </div>
+              <div className="hidden sm:block w-px h-7 bg-border" />
+              <div className="flex items-center gap-2 px-3 py-2 sm:w-44">
+                <MapPin className="h-4 w-4 text-text-muted shrink-0" />
+                <input
+                  type="text"
+                  value={searchCity}
+                  onChange={(e) => setSearchCity(e.target.value)}
+                  placeholder="City or remote"
+                  aria-label="Location"
+                  className="w-full border-0 p-0 bg-transparent text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:ring-0"
+                />
+              </div>
+              <Button type="submit" variant="primary" size="md" className="shrink-0 px-6">
+                Search Singers
+              </Button>
+            </form>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <Link to="/explore-singers">
                 <Button
                   variant="primary"
@@ -88,7 +120,7 @@ export default function HomePage() {
                   <Button
                     variant="outline"
                     size="lg"
-                    className="w-full sm:w-auto bg-white/90 border-slate-300 text-text-main hover:bg-white"
+                    className="w-full sm:w-auto bg-surface"
                   >
                     Hire a Singer
                   </Button>
@@ -96,17 +128,77 @@ export default function HomePage() {
               )}
             </div>
           </div>
-        </div>
 
-        {/* Bottom-Right Circular Scroll Indicator */}
-        <button
-          type="button"
-          onClick={scrollToNextSection}
-          aria-label="Scroll to featured singers"
-          className="absolute right-6 bottom-8 sm:right-10 sm:bottom-10 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-text-main shadow-md hover:bg-elevated transition-colors cursor-pointer"
-        >
-          <ArrowDown className="h-5 w-5" />
-        </button>
+          {/* Right 5-Column Featured Studio Showcase Card */}
+          <div className="lg:col-span-5">
+            <div className="rounded-[20px] border border-border bg-surface p-3 shadow-lg">
+              <div className="relative overflow-hidden rounded-2xl bg-slate-100">
+                <img
+                  src={heroConcertImg}
+                  alt="Live vocalist performing on stage"
+                  className="w-full h-64 sm:h-80 object-cover"
+                />
+              </div>
+              <div className="mt-3 px-2 pb-1 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-container text-primary">
+                    <Mic2 className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-text-main truncate">
+                      Live Studio Preview
+                    </p>
+                    <p className="text-xs text-text-muted truncate">
+                      Verified audio &amp; video reels on every profile
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-success text-xs font-semibold tabular-nums shrink-0">
+                  <Star className="h-3.5 w-3.5 fill-current" />
+                  4.9
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Statistics & Trust Indicators */}
+      <section className="border-y border-border bg-surface">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="flex flex-col gap-1">
+            <span className="font-display text-3xl sm:text-4xl font-bold text-text-main tabular-nums">
+              2,400+
+            </span>
+            <span className="text-sm text-text-muted">
+              Verified independent &amp; pro singers
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="font-display text-3xl sm:text-4xl font-bold text-primary tabular-nums">
+              18,500+
+            </span>
+            <span className="text-sm text-text-muted">
+              Private &amp; corporate events booked
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="font-display text-3xl sm:text-4xl font-bold text-secondary tabular-nums">
+              4.9 / 5
+            </span>
+            <span className="text-sm text-text-muted">
+              Average verified client rating
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="font-display text-3xl sm:text-4xl font-bold text-text-main tabular-nums">
+              35+
+            </span>
+            <span className="text-sm text-text-muted">
+              Vocal styles &amp; world languages
+            </span>
+          </div>
+        </div>
       </section>
 
       {/* Featured Singers */}
@@ -149,13 +241,17 @@ export default function HomePage() {
               <Link
                 key={cat.id}
                 to={`/explore-singers?genre=${encodeURIComponent(cat.name)}`}
-                className="rounded-2xl border border-border bg-background p-5 hover:border-primary/40 hover:bg-primary/5 transition-colors flex items-center justify-between"
+                className="rounded-[18px] border border-border bg-background p-5 hover:border-primary/40 hover:bg-primary-container/60 transition-colors flex items-center justify-between gap-3"
               >
                 <div>
                   <p className="text-sm font-semibold text-text-main">{cat.name}</p>
-                  <p className="text-xs text-text-muted mt-0.5">{cat.count}+ Singers</p>
+                  <p className="text-xs text-text-muted mt-0.5 tabular-nums">
+                    {cat.count}+ Singers
+                  </p>
                 </div>
-                <Music className="h-5 w-5 text-primary shrink-0" />
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-container text-primary shrink-0">
+                  <Music className="h-5 w-5" />
+                </span>
               </Link>
             ))}
           </div>
@@ -169,20 +265,20 @@ export default function HomePage() {
           description="Three simple steps to book your ideal performer."
         />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card title="1. Discover & Filter" icon={Compass}>
-            <p className="text-sm text-text-muted">
+          <Card title="1. Discover & Filter" icon={Compass} className="rounded-[18px]">
+            <p className="text-sm text-text-muted leading-relaxed">
               Browse verified singers by genre, city, budget, language, and
               availability.
             </p>
           </Card>
-          <Card title="2. Audition Portfolios" icon={Mic2}>
-            <p className="text-sm text-text-muted">
+          <Card title="2. Audition Portfolios" icon={Mic2} className="rounded-[18px]">
+            <p className="text-sm text-text-muted leading-relaxed">
               Watch live performance clips, check indicative packages, and read
               verified client reviews.
             </p>
           </Card>
-          <Card title="3. Send Hiring Request" icon={CheckCircle2}>
-            <p className="text-sm text-text-muted">
+          <Card title="3. Send Hiring Request" icon={CheckCircle2} className="rounded-[18px]">
+            <p className="text-sm text-text-muted leading-relaxed">
               Share your event date and venue details to receive a confirmed
               booking quote.
             </p>
@@ -198,19 +294,19 @@ export default function HomePage() {
             description="Built for seamless, transparent live entertainment booking."
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card title="Verified Talent" icon={ShieldCheck}>
-              <p className="text-sm text-text-muted">
+            <Card title="Verified Talent" icon={ShieldCheck} className="rounded-[18px]">
+              <p className="text-sm text-text-muted leading-relaxed">
                 Every singer profile is reviewed by our team before going live.
               </p>
             </Card>
-            <Card title="Transparent Packages" icon={Sparkles}>
-              <p className="text-sm text-text-muted">
+            <Card title="Transparent Packages" icon={Sparkles} className="rounded-[18px]">
+              <p className="text-sm text-text-muted leading-relaxed">
                 Clear starting fees and package inclusions with no hidden
                 surprises.
               </p>
             </Card>
-            <Card title="Direct Communication" icon={Mic2}>
-              <p className="text-sm text-text-muted">
+            <Card title="Direct Communication" icon={Mic2} className="rounded-[18px]">
+              <p className="text-sm text-text-muted leading-relaxed">
                 Connect directly with artists for custom setlists and event
                 requirements.
               </p>
@@ -227,7 +323,7 @@ export default function HomePage() {
         />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {TESTIMONIALS.map((item) => (
-            <Card key={item.id}>
+            <Card key={item.id} className="rounded-[18px]">
               <StarRating rating={item.rating} />
               <p className="mt-3 text-sm text-text-main leading-relaxed">
                 &ldquo;{item.quote}&rdquo;
@@ -240,7 +336,6 @@ export default function HomePage() {
           ))}
         </div>
       </section>
-
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Compass,
   Heart,
+  GitCompare,
   CalendarCheck,
   Star,
   User,
@@ -16,8 +17,9 @@ import { SearchInput } from '../common';
 
 const USER_NAV_ITEMS = [
   { to: '/user/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/explore-singers', label: 'Explore Singers', icon: Compass },
+  { to: '/user/explore', label: 'Explore Singers', icon: Compass },
   { to: '/user/favourites', label: 'Favourites', icon: Heart },
+  { to: '/user/compare', label: 'Compare Singers', icon: GitCompare },
   { to: '/user/requests', label: 'Hiring Requests', icon: CalendarCheck },
   { to: '/user/reviews', label: 'My Reviews', icon: Star },
   { to: '/user/profile', label: 'Profile', icon: User },

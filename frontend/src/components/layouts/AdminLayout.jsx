@@ -14,6 +14,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { DashboardShell } from './DashboardShell';
+import { useAuth } from '../../context/AuthContext';
 
 const ADMIN_NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -31,11 +32,13 @@ const ADMIN_NAV_ITEMS = [
 ];
 
 export function AdminLayout({ children }) {
+  const { user } = useAuth();
+
   return (
     <DashboardShell
       roleLabel="Admin Console"
       navItems={ADMIN_NAV_ITEMS}
-      userName="Admin User"
+      userName={user?.name || 'Admin User'}
       userSubtitle="Platform Administrator"
       showCollapsedTooltips
     >

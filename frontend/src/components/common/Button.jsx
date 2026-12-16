@@ -14,7 +14,7 @@ const VARIANT_CLASSES = {
 };
 
 const SIZE_CLASSES = {
-  sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
+  sm: 'h-8 px-3 text-xs gap-1.5 rounded-[10px]',
   md: 'h-10 px-4 text-sm gap-2 rounded-xl',
   lg: 'h-12 px-6 text-base gap-2.5 rounded-xl',
 };

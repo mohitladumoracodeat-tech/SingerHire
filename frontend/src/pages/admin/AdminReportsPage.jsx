@@ -75,6 +75,28 @@ export default function AdminReportsPage() {
         }
       />
 
+      {/* Stitch Summary KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="rounded-[18px] border border-border bg-surface p-5 shadow-xs flex flex-col gap-1">
+          <span className="text-xs font-semibold text-text-muted">Filtered Requests</span>
+          <p className="font-display text-3xl font-bold text-text-main tabular-nums">
+            {requests.length}
+          </p>
+        </div>
+        <div className="rounded-[18px] border border-border bg-surface p-5 shadow-xs flex flex-col gap-1">
+          <span className="text-xs font-semibold text-text-muted">Accepted &amp; Completed</span>
+          <p className="font-display text-3xl font-bold text-success tabular-nums">
+            {requests.filter((r) => r.status === 'Accepted' || r.status === 'Completed').length}
+          </p>
+        </div>
+        <div className="rounded-[18px] border border-border bg-surface p-5 shadow-xs flex flex-col gap-1">
+          <span className="text-xs font-semibold text-text-muted">Pending Review</span>
+          <p className="font-display text-3xl font-bold text-warning tabular-nums">
+            {requests.filter((r) => r.status === 'Pending').length}
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-wrap gap-4">
         <Input
           label="From Event Date"

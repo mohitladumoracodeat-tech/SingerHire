@@ -28,10 +28,18 @@ export default function UserRequestsPage() {
       : requests.filter((r) => r.status === activeTab);
 
   const columns = [
-    { key: 'reference', label: 'Reference' },
+    {
+      key: 'reference',
+      label: 'Reference',
+      render: (val) => <span className="font-mono text-xs text-text-muted">{val}</span>,
+    },
     { key: 'singerName', label: 'Singer' },
     { key: 'eventType', label: 'Event' },
-    { key: 'eventDate', label: 'Date' },
+    {
+      key: 'eventDate',
+      label: 'Date',
+      render: (val) => <span className="tabular-nums">{val}</span>,
+    },
     { key: 'city', label: 'City' },
     {
       key: 'status',
@@ -65,10 +73,10 @@ export default function UserRequestsPage() {
             key={tab}
             type="button"
             onClick={() => setActiveTab(tab)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === tab
-                ? 'bg-primary text-white'
-                : 'border border-border bg-surface text-text-muted hover:text-text-main'
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border bg-surface text-text-secondary hover:bg-elevated'
             }`}
           >
             {tab}
