@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import {
@@ -11,7 +11,8 @@ import {
   Toast,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { SINGERS } from '../../data/singers';
+import { fetchPublicSingersApi } from '../../services/platformApi';
+import { normalizePublicSinger } from '../../utils/singerMapper';
 import { createHiringRequestApi } from '../../services/hiringRequestApi';
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -19,10 +20,35 @@ const TODAY = new Date().toISOString().slice(0, 10);
 export default function HireRequestPage() {
   const { singerId } = useParams();
   const { user } = useAuth();
-  const [selectedSingerId, setSelectedSingerId] = useState(
-    singerId || SINGERS[0]?.id || ''
-  );
-  const singer = SINGERS.find((s) => s.id === (singerId || selectedSingerId));
+  const [singers, setSingers] = useState([]);
+  const [loadingSingers, setLoadingSingers] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [selectedSingerId, setSelectedSingerId] = useState(singerId || '');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoadingSingers(true);
+      const res = await fetchPublicSingersApi();
+      if (!active) return;
+      if (res.ok && res.data?.singers) {
+        const list = res.data.singers.map(normalizePublicSinger);
+        setSingers(list);
+        if (!singerId && list.length > 0) {
+          setSelectedSingerId((prev) => prev || list[0].id);
+        }
+        setLoadError('');
+      } else {
+        setLoadError(res.error || 'Failed to load singers.');
+      }
+      setLoadingSingers(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [singerId]);
+
+  const singer = singers.find((s) => String(s.id) === String(singerId || selectedSingerId));
 
   const [step, setStep] = useState('form'); // form | review | done
   const [error, setError] = useState('');
@@ -43,6 +69,25 @@ export default function HireRequestPage() {
     specialRequirements: '',
     contactDetails: `${user?.name || ''} • ${user?.mobile || ''}`,
   });
+
+  if (loadingSingers) {
+    return (
+      <div className="max-w-3xl py-12 text-center text-sm text-text-muted">
+        Loading singer details...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <EmptyState
+        title="Unable to load singers"
+        description={loadError}
+        actionLabel="Explore Singers"
+        onAction={() => (window.location.href = '/explore-singers')}
+      />
+    );
+  }
 
   if (!singer) {
     return (
@@ -150,7 +195,7 @@ export default function HireRequestPage() {
         <Card title="Select Singer">
           <Select
             label="Singer"
-            options={SINGERS.map((s) => ({
+            options={singers.map((s) => ({
               value: s.id,
               label: `${s.name} — ${s.city} (₹${s.startingFee.toLocaleString('en-IN')})`,
             }))}

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BadgeCheck,
   Calendar,
@@ -19,42 +19,96 @@ import {
   StarRating,
   Toast,
 } from '../../components/common';
-import { SINGERS } from '../../data/singers';
-import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
-import { getPublicSingerOverrides } from '../../utils/singerData';
 import heroConcertImg from '../../assets/hero-concert.jpg';
+import { useAuth } from '../../context/AuthContext';
+import {
+  fetchPublicSingerDetailApi,
+  fetchPublicSingersApi,
+  fetchUserFavouritesApi,
+  toggleUserFavouriteApi,
+} from '../../services/platformApi';
+import { normalizePublicSinger } from '../../utils/singerMapper';
 
 export default function SingerProfilePage() {
   const { id } = useParams();
-  const baseSinger = SINGERS.find((s) => s.id === id);
-  const overrides = getPublicSingerOverrides(id);
-  const singer = baseSinger
-    ? {
-        ...baseSinger,
-        ...Object.fromEntries(
-          Object.entries(overrides || {}).filter(([, v]) => v !== undefined)
-        ),
-      }
-    : null;
-  const [favourites, setFavourites] = useState(getFavouriteIds);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [singer, setSinger] = useState(null);
+  const [relatedSingers, setRelatedSingers] = useState([]);
+  const [favourites, setFavourites] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const [detailRes, listRes] = await Promise.all([
+        fetchPublicSingerDetailApi(id),
+        fetchPublicSingersApi(),
+      ]);
+      if (!active) return;
+      if (detailRes.ok && detailRes.data?.singer) {
+        const s = normalizePublicSinger({
+          ...detailRes.data.singer,
+          portfolio: detailRes.data.portfolio || [],
+          services: detailRes.data.services || [],
+          reviews: (detailRes.data.reviews || []).map((r) => ({
+            id: r.id,
+            author: r.reviewerName,
+            rating: r.rating,
+            comment: r.comment,
+            date: String(r.createdAt || '').slice(0, 10),
+          })),
+        });
+        setSinger(s);
+      } else {
+        setSinger(null);
+      }
+      if (listRes.ok && listRes.data?.singers) {
+        setRelatedSingers(
+          listRes.data.singers
+            .filter((x) => String(x.id) !== String(id))
+            .slice(0, 3)
+            .map(normalizePublicSinger)
+        );
+      }
+      if (user?.role === 'user') {
+        const fRes = await fetchUserFavouritesApi();
+        if (active && fRes.ok && fRes.data?.favouriteIds) {
+          setFavourites(fRes.data.favouriteIds);
+        }
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id, user?.role]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-text-muted">
+        Loading singer profile...
+      </div>
+    );
+  }
 
   if (!singer) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-16">
         <EmptyState
           title="Singer profile not found"
-          description="The singer you are looking for may have been removed or the link is incorrect."
+          description="The singer you are looking for may have been removed or is pending approval."
           actionLabel="Explore Singers"
-          onAction={() => (window.location.href = '/explore-singers')}
+          onAction={() => navigate('/explore-singers')}
         />
       </div>
     );
   }
 
   const isFav = favourites.includes(singer.id);
-  const relatedSingers = SINGERS.filter((s) => s.id !== singer.id).slice(0, 3);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -121,7 +175,18 @@ export default function SingerProfilePage() {
               variant="outline"
               size="sm"
               leftIcon={Heart}
-              onClick={() => setFavourites(toggleFavouriteId(singer.id))}
+              onClick={async () => {
+                if (user?.role !== 'user') {
+                  setToastMsg('Please log in with a User account to save favourites.');
+                  return;
+                }
+                const res = await toggleUserFavouriteApi(singer.id);
+                if (res.ok && res.data?.favouriteIds) {
+                  setFavourites(res.data.favouriteIds);
+                } else {
+                  setToastMsg(res.error || 'Could not update favourite.');
+                }
+              }}
             >
               {isFav ? 'Saved' : 'Save'}
             </Button>

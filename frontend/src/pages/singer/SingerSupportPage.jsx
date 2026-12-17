@@ -2,17 +2,17 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
 import { Button, Card, Input, PageHeader, Toast } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
-import { saveSupportTicket } from '../../utils/userProfile';
+import { createSupportTicketApi } from '../../services/platformApi';
 
 export default function SingerSupportPage() {
-  const { user } = useAuth();
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!subject.trim() || !message.trim()) {
       setToast({
         type: 'error',
@@ -21,13 +21,27 @@ export default function SingerSupportPage() {
       });
       return;
     }
-    saveSupportTicket(user?.id, { category: 'Singer Support', subject, message });
+    setSubmitting(true);
+    const res = await createSupportTicketApi({
+      category: 'Singer Support',
+      subject: subject.trim(),
+      message: message.trim(),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Submit Failed',
+        message: res.error || 'Unable to submit support ticket.',
+      });
+      return;
+    }
     setSubject('');
     setMessage('');
     setToast({
       type: 'success',
       title: 'Support Request Sent',
-      message: 'Your demo support ticket has been submitted.',
+      message: 'Your support ticket has been submitted.',
     });
   };
 

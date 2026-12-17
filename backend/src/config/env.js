@@ -19,10 +19,23 @@ export function validateEnv() {
 }
 
 export function getConfig() {
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  const rawCors = process.env.CORS_ORIGIN;
+  const corsOrigins = rawCors
+    ? rawCors
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : ['http://localhost:5173', 'http://localhost:4173'];
+
+  if (nodeEnv === 'development' && !corsOrigins.includes('http://localhost:4173')) {
+    corsOrigins.push('http://localhost:4173');
+  }
+
   return {
     port: Number(process.env.PORT || 5000),
-    nodeEnv: process.env.NODE_ENV || 'development',
-    corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    nodeEnv,
+    corsOrigin: corsOrigins,
     db: {
       host: process.env.DB_HOST || '127.0.0.1',
       port: Number(process.env.DB_PORT || 3306),

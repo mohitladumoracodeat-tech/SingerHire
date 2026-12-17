@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
@@ -8,9 +8,15 @@ import {
   Pagination,
   Select,
   SingerCard,
+  Toast,
 } from '../../components/common';
-import { SINGERS } from '../../data/singers';
-import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
+import { useAuth } from '../../context/AuthContext';
+import {
+  fetchPublicSingersApi,
+  fetchUserFavouritesApi,
+  toggleUserFavouriteApi,
+} from '../../services/platformApi';
+import { normalizePublicSinger } from '../../utils/singerMapper';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -95,8 +101,41 @@ export default function ExploreSingersPage() {
   const [availability, setAvailability] = useState('');
   const [sortBy, setSortBy] = useState('recommended');
   const [page, setPage] = useState(1);
+  const { user } = useAuth();
+  const [singers, setSingers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [toastMsg, setToastMsg] = useState('');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [favourites, setFavourites] = useState(getFavouriteIds);
+  const [favourites, setFavourites] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchPublicSingersApi();
+      if (!active) return;
+      if (res.ok && res.data?.singers) {
+        setSingers(res.data.singers.map(normalizePublicSinger));
+        setLoadError('');
+      } else {
+        setSingers([]);
+        setLoadError(res.error || 'Failed to load singers.');
+      }
+      if (user?.role === 'user') {
+        const fRes = await fetchUserFavouritesApi();
+        if (active && fRes.ok && fRes.data?.favouriteIds) {
+          setFavourites(fRes.data.favouriteIds);
+        }
+      } else {
+        setFavourites([]);
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.role]);
 
   const hasActiveFilters = Boolean(
     query ||
@@ -126,7 +165,7 @@ export default function ExploreSingersPage() {
   const filteredSingers = useMemo(() => {
     const q = query.trim().toLowerCase();
     const c = city.trim().toLowerCase();
-    const list = SINGERS.filter((s) => {
+    const list = singers.filter((s) => {
       if (
         q &&
         !s.name.toLowerCase().includes(q) &&
@@ -157,7 +196,7 @@ export default function ExploreSingersPage() {
       if (sortBy === 'recent') return b.reviewCount - a.reviewCount;
       return Number(b.featured) - Number(a.featured);
     });
-  }, [query, genre, city, eventType, language, experience, budget, minRating, availability, sortBy]);
+  }, [singers, query, genre, city, eventType, language, experience, budget, minRating, availability, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSingers.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -166,8 +205,17 @@ export default function ExploreSingersPage() {
     safePage * ITEMS_PER_PAGE
   );
 
-  const handleToggleFav = (id) => {
-    setFavourites(toggleFavouriteId(id));
+  const handleToggleFav = async (id) => {
+    if (user?.role !== 'user') {
+      setToastMsg('Please log in with a User account to save favourites.');
+      return;
+    }
+    const res = await toggleUserFavouriteApi(id);
+    if (res.ok && res.data?.favouriteIds) {
+      setFavourites(res.data.favouriteIds);
+    } else {
+      setToastMsg(res.error || 'Could not update favourite.');
+    }
   };
 
   const filterInputs = (
@@ -264,6 +312,14 @@ export default function ExploreSingersPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {toastMsg && (
+        <Toast
+          type="info"
+          title="Notice"
+          message={toastMsg}
+          onClose={() => setToastMsg('')}
+        />
+      )}
       {/* Stitch Page Heading & Large Search Bar */}
       <section className="space-y-5">
         <div>
@@ -406,7 +462,18 @@ export default function ExploreSingersPage() {
           )}
 
           {/* Results Grid */}
-          {paginatedSingers.length === 0 ? (
+          {loading ? (
+            <div className="py-12 text-center text-sm text-text-muted">
+              Loading verified singers...
+            </div>
+          ) : loadError ? (
+            <EmptyState
+              title="Unable to load singers"
+              description={loadError}
+              actionLabel="Retry"
+              onAction={() => window.location.reload()}
+            />
+          ) : paginatedSingers.length === 0 ? (
             <EmptyState
               title="No singers match your filters"
               description="Try clearing some filters or searching for another genre or city."

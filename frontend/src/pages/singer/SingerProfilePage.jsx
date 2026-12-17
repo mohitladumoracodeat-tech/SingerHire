@@ -15,9 +15,28 @@ import {
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import {
-  getSingerProfileData,
-  saveSingerProfileData,
-} from '../../utils/singerData';
+  fetchSingerProfileApi,
+  updateSingerProfileApi,
+} from '../../services/platformApi';
+
+function createInitialSingerForm(user) {
+  return {
+    stageName: user?.stageName || user?.name || '',
+    profilePhoto: '',
+    coverPhoto: '',
+    city: user?.city || '',
+    bio: '',
+    genres: [],
+    languages: [],
+    experience: '',
+    instruments: '',
+    performanceStyles: '',
+    soloOrBand: 'Solo',
+    specialSkills: '',
+    socialLinks: { instagram: '', youtube: '', spotify: '' },
+    status: user?.status || 'Pending Review',
+  };
+}
 
 const GENRE_OPTIONS = [
   'Playback',
@@ -43,11 +62,47 @@ const LANGUAGE_OPTIONS = [
 
 export default function SingerProfilePage() {
   const { user, updateSessionUser } = useAuth();
-  const [form, setForm] = useState(() => getSingerProfileData(user));
+  const [form, setForm] = useState(() => createInitialSingerForm(user));
+  const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await fetchSingerProfileApi();
+      if (!active) return;
+      if (res.ok && res.data?.profile) {
+        const p = res.data.profile;
+        setForm((prev) => ({
+          ...prev,
+          stageName: p.stageName || prev.stageName,
+          city: p.city || prev.city,
+          bio: p.bio || '',
+          genres: [p.primaryGenre, ...(p.additionalGenres || [])].filter(Boolean),
+          languages: p.languages || [],
+          experience: p.experienceYears ?? 0,
+          soloOrBand: p.performanceType || 'Solo',
+          socialLinks: {
+            ...(prev.socialLinks || {}),
+            instagram: p.socialLink || '',
+          },
+          status: p.status || prev.status,
+        }));
+      } else if (!res.ok) {
+        setToast({
+          type: 'error',
+          title: 'Load Failed',
+          message: res.error || 'Unable to load singer profile.',
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const blocker = useBlocker(dirty);
 
@@ -66,8 +121,9 @@ export default function SingerProfilePage() {
     setDirty(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!form.stageName.trim() || !form.city.trim() || !form.bio.trim()) {
       setToast({
         type: 'error',
@@ -76,14 +132,42 @@ export default function SingerProfilePage() {
       });
       return;
     }
-    saveSingerProfileData(user.id, form);
-    updateSessionUser({ name: form.stageName, city: form.city });
+
+    const genresList = Array.isArray(form.genres) ? form.genres : [];
+    setSaving(true);
+    const res = await updateSingerProfileApi({
+      stageName: form.stageName.trim(),
+      city: form.city.trim(),
+      bio: form.bio.trim(),
+      primaryGenre: genresList[0] || 'Bollywood',
+      additionalGenres: genresList.slice(1),
+      languages: form.languages || ['Hindi'],
+      performanceType: form.soloOrBand || 'Solo',
+      experienceYears: Number(form.experience || 0) || 0,
+      socialLink:
+        form.socialLinks?.instagram ||
+        form.socialLinks?.youtube ||
+        form.socialLinks?.spotify ||
+        '',
+    });
+    setSaving(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save singer profile.',
+      });
+      return;
+    }
+
+    updateSessionUser({ name: form.stageName.trim(), city: form.city.trim() });
     setDirty(false);
     setIsEditing(false);
     setToast({
       type: 'success',
       title: 'Profile Saved',
-      message: 'Your singer profile has been updated.',
+      message: 'Your singer profile has been saved to MySQL.',
     });
   };
 

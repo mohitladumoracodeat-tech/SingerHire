@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarDays,
@@ -29,49 +30,102 @@ import {
   SectionHeader,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { SINGERS } from '../../data/singers';
+import { fetchSingerEnquiriesApi } from '../../services/hiringRequestApi';
 import {
-  getSingerRequests,
-  resolveSingerProfileId,
-} from '../../utils/hiringRequests';
-import { getSingerReviews } from '../../utils/reviews';
-import {
-  calculateProfileCompletion,
-  getSingerProfileData,
-} from '../../utils/singerData';
+  fetchSingerProfileApi,
+  fetchSingerReviewsApi,
+} from '../../services/platformApi';
 
-const SAMPLE_PERFORMANCE_DATA = [
-  { month: 'Jul', views: 180, enquiries: 6 },
-  { month: 'Aug', views: 240, enquiries: 9 },
-  { month: 'Sep', views: 210, enquiries: 7 },
-  { month: 'Oct', views: 320, enquiries: 14 },
-  { month: 'Nov', views: 410, enquiries: 18 },
-  { month: 'Dec', views: 480, enquiries: 22 },
-];
+function calculateProfileCompletion(profile = {}) {
+  const checks = [
+    Boolean(profile.stageName?.trim()),
+    Boolean(profile.city?.trim()),
+    Boolean(profile.bio?.trim()),
+    Array.isArray(profile.genres) ? profile.genres.length > 0 : Boolean(profile.primaryGenre),
+    Array.isArray(profile.languages) && profile.languages.length > 0,
+    Number(profile.experience ?? profile.experienceYears ?? 0) > 0,
+    Boolean(profile.soloOrBand || profile.performanceType),
+    Boolean(
+      profile.socialLinks?.instagram ||
+        profile.socialLinks?.youtube ||
+        profile.socialLinks?.spotify ||
+        profile.socialLink
+    ),
+  ];
+  const completed = checks.filter(Boolean).length;
+  return Math.round((completed / checks.length) * 100);
+}
+
+function buildMonthlyEnquirySeries(requests = []) {
+  const months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-US', { month: 'short' });
+    months.push({
+      month: label,
+      enquiries: requests.filter((r) => String(r.createdAt || '').startsWith(key)).length,
+    });
+  }
+  return months;
+}
 
 export default function SingerDashboardPage() {
   const { user } = useAuth();
-  const profileId = resolveSingerProfileId(user);
-  const profile = getSingerProfileData(user);
-  const publicSinger = SINGERS.find((s) => s.id === profileId);
-  const completion = calculateProfileCompletion(profile);
-  const requests = getSingerRequests(profileId);
-  const userReviews = getSingerReviews(profileId);
+  const [profile, setProfile] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [avgRating, setAvgRating] = useState('0.0');
 
-  const allRatings = [
-    ...userReviews.map((r) => r.rating),
-    ...(publicSinger?.reviews || []).map((r) => r.rating),
-  ];
-  const avgRating =
-    allRatings.length > 0
-      ? (allRatings.reduce((sum, r) => sum + r, 0) / allRatings.length).toFixed(1)
-      : publicSinger?.rating?.toFixed(1) || '0.0';
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [profRes, revRes, enqRes] = await Promise.all([
+        fetchSingerProfileApi(),
+        user?.id ? fetchSingerReviewsApi(user.id) : Promise.resolve({ ok: false }),
+        user?.status === 'Approved'
+          ? fetchSingerEnquiriesApi()
+          : Promise.resolve({ ok: true, requests: [] }),
+      ]);
+      if (!active) return;
+      if (profRes.ok && profRes.data?.profile) {
+        const p = profRes.data.profile;
+        setProfile({
+          ...p,
+          genres: [p.primaryGenre, ...(p.additionalGenres || [])].filter(Boolean),
+          experience: p.experienceYears,
+        });
+      }
+      if (revRes.ok && revRes.data) {
+        setAvgRating(Number(revRes.data.avgRating || 0).toFixed(1));
+      }
+      if (enqRes.ok) {
+        setRequests(enqRes.requests || []);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.status]);
 
-  const profileViews =
-    profile?.profileViews ??
-    (publicSinger?.reviewCount ? publicSinger.reviewCount * 35 : 0);
+  const completion = calculateProfileCompletion(profile || {});
+  const profileViews = 0;
   const pendingCount = requests.filter((r) => r.status === 'Pending').length;
   const acceptedCount = requests.filter((r) => r.status === 'Accepted').length;
+  const completedCount = requests.filter((r) => r.status === 'Completed').length;
+  const rejectedCount = requests.filter(
+    (r) => r.status === 'Rejected' || r.status === 'Cancelled'
+  ).length;
+  const monthlyEnquiries = useMemo(() => buildMonthlyEnquirySeries(requests), [requests]);
+  const statusBreakdown = useMemo(
+    () => [
+      { status: 'Pending', count: pendingCount },
+      { status: 'Accepted', count: acceptedCount },
+      { status: 'Completed', count: completedCount },
+      { status: 'Closed', count: rejectedCount },
+    ],
+    [pendingCount, acceptedCount, completedCount, rejectedCount]
+  );
 
   const columns = [
     { key: 'reference', label: 'Ref' },
@@ -93,7 +147,7 @@ export default function SingerDashboardPage() {
         actions={
           <div className="flex items-center gap-2.5">
             <Badge status={profile?.status || 'Approved'} />
-            <Link to={`/singers/${profileId}`}>
+            <Link to={`/singers/${user?.id || ''}`}>
               <Button variant="outline" size="sm" leftIcon={Eye}>
                 View Public Profile
               </Button>
@@ -204,19 +258,19 @@ export default function SingerDashboardPage() {
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card
-          title="Profile Views (Sample Analytics)"
-          subtitle="Monthly profile impressions"
+          title="Enquiry Status Breakdown"
+          subtitle="Live distribution from your hiring requests"
         >
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={SAMPLE_PERFORMANCE_DATA}>
+              <LineChart data={statusBreakdown}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="month" stroke="#64748B" fontSize={12} />
-                <YAxis stroke="#64748B" fontSize={12} />
+                <XAxis dataKey="status" stroke="#64748B" fontSize={12} />
+                <YAxis stroke="#64748B" fontSize={12} allowDecimals={false} />
                 <Tooltip />
                 <Line
                   type="monotone"
-                  dataKey="views"
+                  dataKey="count"
                   stroke="#2563EB"
                   strokeWidth={2.5}
                 />
@@ -226,15 +280,15 @@ export default function SingerDashboardPage() {
         </Card>
 
         <Card
-          title="Enquiry Trend (Sample Analytics)"
-          subtitle="Monthly enquiries received"
+          title="Monthly Enquiries (Last 6 Months)"
+          subtitle="Real enquiries received from MySQL"
         >
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={SAMPLE_PERFORMANCE_DATA}>
+              <BarChart data={monthlyEnquiries}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis dataKey="month" stroke="#64748B" fontSize={12} />
-                <YAxis stroke="#64748B" fontSize={12} />
+                <YAxis stroke="#64748B" fontSize={12} allowDecimals={false} />
                 <Tooltip />
                 <Bar dataKey="enquiries" fill="#7C3AED" radius={[6, 6, 0, 0]} />
               </BarChart>

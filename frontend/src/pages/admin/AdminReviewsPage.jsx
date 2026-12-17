@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Badge,
   Button,
@@ -10,26 +10,64 @@ import {
   StarRating,
   Toast,
 } from '../../components/common';
-import { getAllReviewsForAdmin, moderateReview } from '../../utils/adminData';
+import {
+  fetchAdminReviewsApi,
+  moderateAdminReviewApi,
+} from '../../services/platformApi';
 
 const PER_PAGE = 10;
 
 export default function AdminReviewsPage() {
-  const [reviews, setReviews] = useState(getAllReviewsForAdmin);
+  const [reviews, setReviews] = useState([]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
   const [modalAction, setModalAction] = useState(null); // { id, status }
   const [reason, setReason] = useState('');
   const [toast, setToast] = useState(null);
 
+  const loadReviews = useCallback(async () => {
+    const res = await fetchAdminReviewsApi();
+    if (res.ok && res.data?.reviews) {
+      setReviews(
+        res.data.reviews.map((r) => ({
+          id: r.id,
+          singerName: r.singer_name || r.singer_key,
+          rating: r.rating,
+          feedback: r.comment,
+          createdAt: String(r.created_at || '').slice(0, 10),
+          moderationStatus: r.moderation_status || 'Visible',
+        }))
+      );
+    } else if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Load Failed',
+        message: res.error || 'Unable to load reviews.',
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadReviews();
+  }, [loadReviews]);
+
   const filteredReviews =
     statusFilter === 'All'
       ? reviews
       : reviews.filter((r) => r.moderationStatus === statusFilter);
 
-  const handleModerate = (id, status, modReason = '') => {
-    moderateReview(id, status, modReason);
-    setReviews(getAllReviewsForAdmin());
+  const handleModerate = async (id, status, modReason = '') => {
+    const res = await moderateAdminReviewApi(id, status, modReason);
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Moderation Failed',
+        message: res.error || 'Unable to moderate review.',
+      });
+      return;
+    }
+    await loadReviews();
     setToast({
       type: 'info',
       title: 'Review Moderated',

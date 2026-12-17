@@ -26,6 +26,26 @@ async function migrate() {
 
     const schemaSql = await fs.readFile(path.join(__dirname, 'schema.sql'), 'utf8');
     await connection.query(schemaSql);
+
+    const ensureColumn = async (table, column, definition) => {
+      const [cols] = await connection.query(
+        `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+        [db.database, table, column]
+      );
+      if (cols.length === 0) {
+        await connection.query(
+          `ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`
+        );
+      }
+    };
+
+    await ensureColumn('singer_profiles', 'review_reason', 'VARCHAR(500) NULL AFTER approval_status');
+    await ensureColumn('singer_profiles', 'reviewed_by', 'BIGINT UNSIGNED NULL AFTER review_reason');
+    await ensureColumn('singer_profiles', 'reviewed_at', 'TIMESTAMP NULL AFTER reviewed_by');
+    await ensureColumn('singer_portfolio', 'is_featured', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER description');
+    await connection.query('ALTER TABLE user_settings MODIFY COLUMN photo_url MEDIUMTEXT NULL');
+
     console.log(`Migration completed safely for database "${db.database}".`);
   } finally {
     await connection.end();

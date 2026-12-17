@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import {
   Bar,
@@ -9,25 +9,53 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Button, Card, DataTable, Input, PageHeader, Pagination } from '../../components/common';
-import { getAllRequestsForAdmin } from '../../utils/adminData';
-
-const REPORT_DATA = [
-  { month: 'Jul', users: 18, singers: 5, requests: 12 },
-  { month: 'Aug', users: 26, singers: 8, requests: 19 },
-  { month: 'Sep', users: 34, singers: 11, requests: 25 },
-  { month: 'Oct', users: 45, singers: 14, requests: 38 },
-  { month: 'Nov', users: 58, singers: 19, requests: 49 },
-  { month: 'Dec', users: 72, singers: 24, requests: 61 },
-];
+import { Button, Card, DataTable, Input, PageHeader, Pagination, Toast } from '../../components/common';
+import { fetchAdminHiringRequestsApi } from '../../services/hiringRequestApi';
 
 const PER_PAGE = 10;
 
 export default function AdminReportsPage() {
-  const allRequests = getAllRequestsForAdmin();
+  const [allRequests, setAllRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchAdminHiringRequestsApi();
+      if (!active) return;
+      if (res.ok && res.data?.requests) {
+        setAllRequests(res.data.requests);
+        setError('');
+      } else {
+        setAllRequests([]);
+        setError(res.error || 'Unable to load reports data.');
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const reportData = useMemo(() => {
+    const months = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i -= 1) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = d.toLocaleString('en-US', { month: 'short' });
+      months.push({
+        month: label,
+        requests: allRequests.filter((r) => String(r.createdAt || '').startsWith(key)).length,
+      });
+    }
+    return months;
+  }, [allRequests]);
 
   const requests = allRequests.filter((r) => {
     if (startDate && r.eventDate < startDate) return false;
@@ -74,6 +102,10 @@ export default function AdminReportsPage() {
           </Button>
         }
       />
+
+      {error && (
+        <Toast type="error" title="Load Failed" message={error} onClose={() => setError('')} />
+      )}
 
       {/* Stitch Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -136,13 +168,13 @@ export default function AdminReportsPage() {
         </Card>
       </div>
 
-      <Card title="Monthly Requests (Sample)">
+      <Card title="Monthly Requests (Last 6 Months)">
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={REPORT_DATA}>
+            <BarChart data={reportData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
               <XAxis dataKey="month" stroke="#64748B" fontSize={12} />
-              <YAxis stroke="#64748B" fontSize={12} />
+              <YAxis stroke="#64748B" fontSize={12} allowDecimals={false} />
               <Tooltip />
               <Bar dataKey="requests" fill="#2563EB" radius={[6, 6, 0, 0]} />
             </BarChart>
@@ -166,6 +198,7 @@ export default function AdminReportsPage() {
                 { key: 'status', label: 'Status' },
               ]}
               data={paginated}
+              emptyMessage={loading ? 'Loading requests...' : 'No requests match the selected date range.'}
             />
             <Pagination
               currentPage={safePage}

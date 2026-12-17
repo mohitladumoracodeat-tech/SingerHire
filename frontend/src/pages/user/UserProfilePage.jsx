@@ -11,14 +11,50 @@ import {
   Toast,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { getUserProfile, saveUserProfile } from '../../utils/userProfile';
+import {
+  fetchUserProfileApi,
+  updateUserProfileApi,
+} from '../../services/platformApi';
 
 export default function UserProfilePage() {
   const { user, updateSessionUser } = useAuth();
-  const [form, setForm] = useState(() => getUserProfile(user));
+  const [form, setForm] = useState(() => ({
+    name: user?.name || '',
+    email: user?.email || '',
+    mobile: user?.mobile || '',
+    city: user?.city || '',
+    preferredGenre: 'Bollywood',
+    bio: '',
+    photoUrl: '',
+    photoName: '',
+  }));
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchUserProfileApi();
+      if (!active) return;
+      if (res.ok && res.data?.profile) {
+        setForm((prev) => ({ ...prev, ...res.data.profile }));
+      } else {
+        setToast({
+          type: 'error',
+          title: 'Load Failed',
+          message: res.error || 'Unable to load profile.',
+        });
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const blocker = useBlocker(dirty);
 
@@ -37,8 +73,9 @@ export default function UserProfilePage() {
     setDirty(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!form?.name?.trim() || !form?.email?.trim() || !form?.city?.trim()) {
       setToast({
         type: 'error',
@@ -56,19 +93,35 @@ export default function UserProfilePage() {
       return;
     }
 
-    saveUserProfile(user.id, form);
+    setSaving(true);
+    const res = await updateUserProfileApi({
+      name: form.name.trim(),
+      city: form.city.trim(),
+      preferredGenre: form.preferredGenre,
+      bio: form.bio,
+      photoUrl: form.photoUrl,
+    });
+    setSaving(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save profile.',
+      });
+      return;
+    }
+
     updateSessionUser({
-      name: form.name,
-      email: form.email,
-      mobile: form.mobile,
-      city: form.city,
+      name: form.name.trim(),
+      city: form.city.trim(),
     });
     setDirty(false);
     setIsEditing(false);
     setToast({
       type: 'success',
       title: 'Profile Saved',
-      message: 'Your profile and photo have been saved.',
+      message: 'Your profile has been saved to your account.',
     });
   };
 

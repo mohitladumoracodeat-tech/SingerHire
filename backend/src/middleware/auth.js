@@ -1,18 +1,21 @@
 import { getPool } from '../config/db.js';
+import { parseCookies, SESSION_COOKIE_NAME } from '../utils/cookies.js';
 import { AppError } from '../utils/errors.js';
 import { verifyAuthToken } from '../utils/jwt.js';
 
 export function createAuthMiddleware(dbPoolGetter = getPool) {
   async function authenticateJwt(req, _res, next) {
     try {
-      const authHeader = req.headers.authorization || '';
-      if (!authHeader.startsWith('Bearer ')) {
-        return next(new AppError('Authentication token is required.', 401));
-      }
-
-      const token = authHeader.slice(7).trim();
+      const cookies = parseCookies(req.headers.cookie || '');
+      let token = cookies[SESSION_COOKIE_NAME] || '';
       if (!token) {
-        return next(new AppError('Authentication token is required.', 401));
+        const authHeader = req.headers.authorization || '';
+        if (authHeader.startsWith('Bearer ')) {
+          token = authHeader.slice(7).trim();
+        }
+      }
+      if (!token) {
+        return next(new AppError('Authentication session is required.', 401));
       }
 
       let payload;
@@ -40,7 +43,7 @@ export function createAuthMiddleware(dbPoolGetter = getPool) {
 
       const [rows] = await pool.query(
         `SELECT u.id, u.name, u.email, u.mobile, u.role, u.city, u.account_status,
-                sp.stage_name, sp.approval_status
+                sp.stage_name, sp.approval_status, sp.review_reason, sp.reviewed_at
          FROM users u
          LEFT JOIN singer_profiles sp ON sp.user_id = u.id
          WHERE u.id = ?
@@ -72,7 +75,11 @@ export function createAuthMiddleware(dbPoolGetter = getPool) {
           city: dbUser.city,
           accountStatus: dbUser.account_status,
           ...(dbUser.role === 'singer'
-            ? { status: dbUser.approval_status || 'Pending Review' }
+            ? {
+                status: dbUser.approval_status || 'Pending Review',
+                reviewReason: dbUser.review_reason || '',
+                reviewedAt: dbUser.reviewed_at || null,
+              }
             : {}),
         },
       };

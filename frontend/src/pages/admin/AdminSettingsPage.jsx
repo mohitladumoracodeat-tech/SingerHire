@@ -1,23 +1,54 @@
-import { useState } from 'react';
-import { Button, Card, ConfirmDialog, Input, PageHeader, Toast } from '../../components/common';
+import { useEffect, useState } from 'react';
+import { Button, Card, Input, PageHeader, Toast } from '../../components/common';
 import {
-  getPlatformSettings,
-  savePlatformSettings,
-} from '../../utils/adminData';
-import { singerhireService } from '../../services/singerhireService';
+  fetchAdminSettingApi,
+  saveAdminSettingApi,
+} from '../../services/platformApi';
+
+const DEFAULT_PLATFORM_SETTINGS = {
+  platformName: 'SingerHire',
+  supportEmail: 'hello@singerhire.com',
+  instagram: 'https://instagram.com/singerhire',
+  youtube: 'https://youtube.com/@singerhire',
+};
 
 export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState(getPlatformSettings);
-  const [resetOpen, setResetOpen] = useState(false);
+  const [settings, setSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await fetchAdminSettingApi('platform');
+      if (!active) return;
+      if (res.ok && res.data?.value) {
+        setSettings((prev) => ({ ...prev, ...res.data.value }));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async (e) => {
     e.preventDefault();
-    savePlatformSettings(settings);
+    if (saving) return;
+    setSaving(true);
+    const res = await saveAdminSettingApi('platform', settings);
+    setSaving(false);
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save platform settings.',
+      });
+      return;
+    }
     setToast({
       type: 'success',
       title: 'Settings Saved',
-      message: 'Platform settings updated.',
+      message: 'Platform settings saved to MySQL.',
     });
   };
 
@@ -67,40 +98,11 @@ export default function AdminSettingsPage() {
               setSettings({ ...settings, youtube: e.target.value })
             }
           />
-          <Button type="submit" variant="primary">
-            Save Settings
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? 'Saving...' : 'Save Settings'}
           </Button>
         </form>
       </Card>
-
-      <Card title="Demo Data Management">
-        <p className="text-sm text-text-muted mb-4">
-          Reset all SingerHire demo data (users, requests, reviews, categories,
-          and CMS) back to initial seed state. Your current login session will
-          be preserved.
-        </p>
-        <Button variant="danger" onClick={() => setResetOpen(true)}>
-          Reset Demo Data
-        </Button>
-      </Card>
-
-      <ConfirmDialog
-        isOpen={resetOpen}
-        onClose={() => setResetOpen(false)}
-        onConfirm={() => {
-          singerhireService.resetDemoData();
-          setSettings(getPlatformSettings());
-          setResetOpen(false);
-          setToast({
-            type: 'success',
-            title: 'Demo Data Reset',
-            message: 'All SingerHire demo data has been restored to defaults.',
-          });
-        }}
-        title="Reset Demo Data?"
-        description="This will restore all SingerHire mock data to initial defaults without logging you out."
-        confirmLabel="Yes, Reset"
-      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
   Badge,
@@ -13,13 +13,16 @@ import {
   Select,
   Toast,
 } from '../../components/common';
-import { getCategories, saveCategories } from '../../utils/adminData';
-import { SINGERS } from '../../data/singers';
+import {
+  createAdminCategoryApi,
+  fetchAdminCategoriesApi,
+  updateAdminCategoryApi,
+} from '../../services/platformApi';
 
 const PER_PAGE = 10;
 
 export default function AdminCategoriesPage() {
-  const [categories, setCategories] = useState(getCategories);
+  const [categories, setCategories] = useState([]);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
@@ -28,6 +31,24 @@ export default function AdminCategoriesPage() {
   const [name, setName] = useState('');
   const [type, setType] = useState('Genre');
   const [toast, setToast] = useState(null);
+
+  const loadCategories = useCallback(async () => {
+    const res = await fetchAdminCategoriesApi();
+    if (res.ok && res.data?.categories) {
+      setCategories(res.data.categories);
+    } else if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Load Failed',
+        message: res.error || 'Unable to load categories.',
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadCategories();
+  }, [loadCategories]);
 
   const filtered = categories.filter((c) =>
     c.name.toLowerCase().includes(query.trim().toLowerCase())
@@ -47,7 +68,7 @@ export default function AdminCategoriesPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
@@ -72,14 +93,19 @@ export default function AdminCategoriesPage() {
       return;
     }
 
-    const next = editing
-      ? categories.map((c) =>
-          c.id === editing.id ? { ...c, name: trimmed, type } : c
-        )
-      : [...categories, { id: `cat-${Date.now()}`, name: trimmed, type, active: true }];
+    const res = editing
+      ? await updateAdminCategoryApi(editing.id, { name: trimmed, type })
+      : await createAdminCategoryApi({ name: trimmed, type });
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save category.',
+      });
+      return;
+    }
 
-    setCategories(next);
-    saveCategories(next);
+    await loadCategories();
     setModalOpen(false);
     setToast({
       type: 'success',
@@ -206,30 +232,34 @@ export default function AdminCategoriesPage() {
       <ConfirmDialog
         isOpen={Boolean(confirmToggle)}
         onClose={() => setConfirmToggle(null)}
-        onConfirm={() => {
-          const next = categories.map((c) =>
-            c.id === confirmToggle.id ? { ...c, active: !c.active } : c
-          );
-          setCategories(next);
-          saveCategories(next);
+        onConfirm={async () => {
+          const res = await updateAdminCategoryApi(confirmToggle.id, {
+            active: !confirmToggle.active,
+          });
           setConfirmToggle(null);
+          if (!res.ok) {
+            setToast({
+              type: 'error',
+              title: 'Update Failed',
+              message: res.error || 'Unable to toggle category.',
+            });
+            return;
+          }
+          await loadCategories();
+          setToast({
+            type: 'info',
+            title: 'Category Updated',
+            message: 'Category status changed.',
+          });
         }}
         title={`${confirmToggle?.active ? 'Deactivate' : 'Activate'} Category?`}
-        description={(() => {
-          if (!confirmToggle) return '';
-          const used =
-            confirmToggle.active &&
-            SINGERS.some(
-              (s) =>
-                s.genres.includes(confirmToggle.name) ||
-                s.eventTypes.includes(confirmToggle.name) ||
-                s.city === confirmToggle.name ||
-                s.languages.includes(confirmToggle.name)
-            );
-          return used
-            ? `Warning: "${confirmToggle.name}" is currently used by existing singer profiles. Are you sure you want to deactivate it?`
-            : `Confirm status change for "${confirmToggle.name}"?`;
-        })()}
+        description={
+          confirmToggle
+            ? confirmToggle.active
+              ? `Warning: Deactivating "${confirmToggle.name}" may affect singer discovery filters. Confirm deactivation?`
+              : `Confirm activating "${confirmToggle.name}"?`
+            : ''
+        }
         confirmLabel="Confirm"
       />
     </div>

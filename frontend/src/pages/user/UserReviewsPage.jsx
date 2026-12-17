@@ -1,71 +1,95 @@
-import { useState } from 'react';
-import { Trash2, Edit2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
-  ConfirmDialog,
   EmptyState,
   PageHeader,
   Select,
   StarRating,
   Toast,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
-import { getUserRequests } from '../../utils/hiringRequests';
-import {
-  deleteUserReview,
-  getUserReviews,
-  saveUserReview,
-} from '../../utils/reviews';
+import { fetchMyHiringRequestsApi } from '../../services/hiringRequestApi';
+import { fetchMyReviewsApi, submitReviewApi } from '../../services/platformApi';
 
 export default function UserReviewsPage() {
-  const { user } = useAuth();
-  const completedRequests = getUserRequests(user?.id).filter(
-    (r) => r.status === 'Completed'
-  );
-
-  const [reviews, setReviews] = useState(() => getUserReviews(user?.id));
-  const [selectedReqId, setSelectedReqId] = useState(
-    completedRequests[0]?.id || ''
-  );
+  const [completedRequests, setCompletedRequests] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [selectedReqId, setSelectedReqId] = useState('');
   const [rating, setRating] = useState(5);
   const [feedback, setFeedback] = useState('');
-  const [deleteId, setDeleteId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const [hrRes, revRes] = await Promise.all([
+        fetchMyHiringRequestsApi(),
+        fetchMyReviewsApi(),
+      ]);
+      if (!active) return;
+      if (hrRes.ok) {
+        const comp = (hrRes.requests || []).filter(
+          (r) => r.status === 'Completed'
+        );
+        setCompletedRequests(comp);
+        if (comp[0]) setSelectedReqId(String(comp[0].id));
+      }
+      if (revRes.ok && revRes.data?.reviews) {
+        setReviews(revRes.data.reviews);
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const req = completedRequests.find((r) => r.id === selectedReqId);
+    if (submitting) return;
+    const req = completedRequests.find(
+      (r) => String(r.id) === String(selectedReqId)
+    );
     if (!req) return;
-    if (!feedback.trim()) {
+    if (!feedback.trim() || feedback.trim().length < 5) {
       setToast({
         type: 'error',
         title: 'Feedback Required',
-        message: 'Please write a short review before submitting.',
+        message: 'Please write at least 5 characters before submitting.',
       });
       return;
     }
 
-    saveUserReview(user.id, {
-      requestId: req.id,
-      singerId: req.singerId,
-      singerName: req.singerName,
+    setSubmitting(true);
+    const res = await submitReviewApi({
+      hiringRequestId: req.id,
       rating,
-      feedback: feedback.trim(),
+      comment: feedback.trim(),
     });
-    setReviews(getUserReviews(user.id));
+    setSubmitting(false);
+
+    if (!res.ok || !res.data?.review) {
+      setToast({
+        type: 'error',
+        title: 'Review Failed',
+        message: res.error || 'Unable to submit review.',
+      });
+      return;
+    }
+
+    const revRes = await fetchMyReviewsApi();
+    if (revRes.ok && revRes.data?.reviews) {
+      setReviews(revRes.data.reviews);
+    }
     setFeedback('');
     setToast({
       type: 'success',
       title: 'Review Saved',
       message: `Your review for ${req.singerName} has been saved.`,
     });
-  };
-
-  const handleEdit = (rev) => {
-    setSelectedReqId(rev.requestId);
-    setRating(rev.rating);
-    setFeedback(rev.feedback);
   };
 
   return (
@@ -125,8 +149,8 @@ export default function UserReviewsPage() {
                 className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text-main focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
               />
             </div>
-            <Button type="submit" variant="primary">
-              Submit Review
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting ? 'Submitting...' : 'Submit Review'}
             </Button>
           </form>
         )}
@@ -136,7 +160,13 @@ export default function UserReviewsPage() {
         <h2 className="text-lg font-semibold text-text-main">
           Submitted Reviews ({reviews.length})
         </h2>
-        {reviews.length === 0 ? (
+        {loading ? (
+          <Card>
+            <p className="py-4 text-center text-sm text-text-muted">
+              Loading your reviews...
+            </p>
+          </Card>
+        ) : reviews.length === 0 ? (
           <EmptyState
             title="No reviews submitted yet"
             description="Your submitted singer reviews will appear here."
@@ -144,52 +174,19 @@ export default function UserReviewsPage() {
         ) : (
           reviews.map((rev) => (
             <Card key={rev.id}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold text-text-main">
-                    {rev.singerName}
-                  </p>
-                  <StarRating rating={rev.rating} className="mt-1" />
-                  <p className="mt-2 text-sm text-text-muted">{rev.feedback}</p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleEdit(rev)}
-                  >
-                    <Edit2 className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleteId(rev.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-danger" />
-                  </Button>
-                </div>
+              <div>
+                <p className="text-sm font-semibold text-text-main">
+                  {rev.singer_name || rev.singerName}
+                </p>
+                <StarRating rating={rev.rating} className="mt-1" />
+                <p className="mt-2 text-sm text-text-muted">
+                  {rev.comment || rev.feedback}
+                </p>
               </div>
             </Card>
           ))
         )}
       </div>
-
-      <ConfirmDialog
-        isOpen={Boolean(deleteId)}
-        onClose={() => setDeleteId(null)}
-        onConfirm={() => {
-          setReviews(deleteUserReview(user.id, deleteId));
-          setDeleteId(null);
-          setToast({
-            type: 'info',
-            title: 'Review Deleted',
-            message: 'Your review has been removed.',
-          });
-        }}
-        title="Delete Review?"
-        description="Are you sure you want to delete this review?"
-        confirmLabel="Delete"
-      />
     </div>
   );
 }

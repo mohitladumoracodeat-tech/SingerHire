@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bar,
@@ -25,28 +26,73 @@ import {
   PageHeader,
   SectionHeader,
 } from '../../components/common';
+import { fetchAdminSingersApi } from '../../services/adminApi';
+import { fetchAdminHiringRequestsApi } from '../../services/hiringRequestApi';
 import {
-  getAllRequestsForAdmin,
-  getAllSingersForAdmin,
-  getAllUsersForAdmin,
-} from '../../utils/adminData';
+  fetchAdminDashboardApi,
+  fetchAdminUsersApi,
+} from '../../services/platformApi';
 
-const GROWTH_DATA = [
-  { month: 'Jul', users: 18, singers: 5, requests: 12 },
-  { month: 'Aug', users: 26, singers: 8, requests: 19 },
-  { month: 'Sep', users: 34, singers: 11, requests: 25 },
-  { month: 'Oct', users: 45, singers: 14, requests: 38 },
-  { month: 'Nov', users: 58, singers: 19, requests: 49 },
-  { month: 'Dec', users: 72, singers: 24, requests: 61 },
-];
+function buildGrowthSeries(users = [], singers = [], requests = []) {
+  const months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-US', { month: 'short' });
+    months.push({
+      month: label,
+      users: users.filter((u) => String(u.createdAt || u.created_at || '').startsWith(key)).length,
+      singers: singers.filter((s) => String(s.createdAt || s.created_at || '').startsWith(key)).length,
+      requests: requests.filter((r) => String(r.createdAt || r.created_at || '').startsWith(key)).length,
+    });
+  }
+  return months;
+}
 
 export default function AdminDashboardPage() {
-  const users = getAllUsersForAdmin();
-  const singers = getAllSingersForAdmin();
-  const requests = getAllRequestsForAdmin();
+  const [stats, setStats] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [singers, setSingers] = useState([]);
+  const [requests, setRequests] = useState([]);
 
-  const pendingApprovals = singers.filter((s) => s.status === 'Pending');
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [dashRes, usrRes, sngRes, reqRes] = await Promise.all([
+        fetchAdminDashboardApi(),
+        fetchAdminUsersApi(),
+        fetchAdminSingersApi(),
+        fetchAdminHiringRequestsApi(),
+      ]);
+      if (!active) return;
+      if (dashRes.ok && dashRes.data?.stats) setStats(dashRes.data.stats);
+      if (usrRes.ok && usrRes.data?.users) setUsers(usrRes.data.users);
+      if (sngRes.ok) setSingers(sngRes.singers || []);
+      if (reqRes.ok) setRequests(reqRes.requests || []);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const pendingApprovals = singers.filter(
+    (s) => s.status === 'Pending Review' || s.status === 'Changes Requested'
+  );
   const completedRequests = requests.filter((r) => r.status === 'Completed');
+  const growthData = useMemo(
+    () => buildGrowthSeries(users, singers, requests),
+    [users, singers, requests]
+  );
+  const totalUsersCount = stats?.totalUsers ?? users.length;
+  const totalSingersCount = stats?.totalSingers ?? singers.length;
+  const pendingCount = stats?.pendingApprovals ?? pendingApprovals.length;
+  const totalRequestsCount = stats?.totalRequests ?? requests.length;
+
+  void totalUsersCount;
+  void totalSingersCount;
+  void pendingCount;
+  void totalRequestsCount;
 
   const requestCols = [
     { key: 'reference', label: 'Ref' },
@@ -136,13 +182,13 @@ export default function AdminDashboardPage() {
 
       {/* Charts (4) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title="User Registrations (Sample)">
+        <Card title="User Registrations (Last 6 Months)">
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={GROWTH_DATA}>
+              <LineChart data={growthData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis dataKey="month" stroke="#64748B" fontSize={12} />
-                <YAxis stroke="#64748B" fontSize={12} />
+                <YAxis stroke="#64748B" fontSize={12} allowDecimals={false} />
                 <Tooltip />
                 <Line type="monotone" dataKey="users" stroke="#2563EB" strokeWidth={2} />
               </LineChart>
@@ -150,13 +196,13 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        <Card title="Singer Registrations (Sample)">
+        <Card title="Singer Registrations (Last 6 Months)">
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={GROWTH_DATA}>
+              <BarChart data={growthData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis dataKey="month" stroke="#64748B" fontSize={12} />
-                <YAxis stroke="#64748B" fontSize={12} />
+                <YAxis stroke="#64748B" fontSize={12} allowDecimals={false} />
                 <Tooltip />
                 <Bar dataKey="singers" fill="#7C3AED" radius={[6, 6, 0, 0]} />
               </BarChart>
@@ -164,13 +210,13 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        <Card title="Hiring Request Volume (Sample)">
+        <Card title="Hiring Request Volume (Last 6 Months)">
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={GROWTH_DATA}>
+              <BarChart data={growthData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis dataKey="month" stroke="#64748B" fontSize={12} />
-                <YAxis stroke="#64748B" fontSize={12} />
+                <YAxis stroke="#64748B" fontSize={12} allowDecimals={false} />
                 <Tooltip />
                 <Bar dataKey="requests" fill="#2563EB" radius={[6, 6, 0, 0]} />
               </BarChart>

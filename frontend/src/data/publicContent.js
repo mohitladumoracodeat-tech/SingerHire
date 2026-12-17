@@ -1,38 +1,3 @@
-export const CATEGORIES = [
-  { id: 'playback', name: 'Playback', count: 120 },
-  { id: 'live-band', name: 'Live Band', count: 85 },
-  { id: 'classical', name: 'Classical', count: 64 },
-  { id: 'folk', name: 'Folk', count: 52 },
-  { id: 'devotional', name: 'Devotional', count: 48 },
-  { id: 'wedding', name: 'Wedding', count: 150 },
-  { id: 'corporate', name: 'Corporate', count: 95 },
-  { id: 'other', name: 'Other', count: 38 },
-];
-
-export const TESTIMONIALS = [
-  {
-    id: 't1',
-    name: 'Priya Patel',
-    role: 'Wedding Host, Mumbai',
-    quote: 'Finding Aarav on SingerHire was effortless. We listened to his portfolio, compared packages, and booked within a day!',
-    rating: 5,
-  },
-  {
-    id: 't2',
-    name: 'Siddharth Rao',
-    role: 'HR Director, Bengaluru',
-    quote: 'We hired a 4-piece live band for our annual gala. Transparent pricing and verified talent made all the difference.',
-    rating: 5,
-  },
-  {
-    id: 't3',
-    name: 'Ananya Kapoor',
-    role: 'Event Planner, Delhi',
-    quote: 'SingerHire is my go-to platform for Sufi and classical vocalists. Clients love the curated profiles.',
-    rating: 5,
-  },
-];
-
 export const FAQS = [
   {
     id: 'f1',

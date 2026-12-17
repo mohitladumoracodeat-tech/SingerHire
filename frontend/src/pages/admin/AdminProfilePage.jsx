@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Briefcase, Edit2, Mail, Phone, ShieldCheck } from 'lucide-react';
 import {
   Button,
@@ -9,17 +9,63 @@ import {
   Toast,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { getAdminProfile, saveAdminProfile } from '../../utils/adminData';
+import {
+  changePasswordApi,
+  fetchAdminProfileApi,
+  updateAdminProfileApi,
+} from '../../services/platformApi';
+
+function createInitialAdminForm(user) {
+  return {
+    name: user?.name || 'Platform Admin',
+    email: user?.email || '',
+    mobile: user?.mobile || '',
+    department: 'Trust & Safety',
+    photoUrl: user?.photoUrl || '',
+  };
+}
 
 export default function AdminProfilePage() {
   const { user, logout, updateSessionUser } = useAuth();
-  const [form, setForm] = useState(() => getAdminProfile(user));
+  const [form, setForm] = useState(() => createInitialAdminForm(user));
+  const [savedProfile, setSavedProfile] = useState(() => createInitialAdminForm(user));
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
   const [toast, setToast] = useState(null);
 
-  const handleProfileSave = (e) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await fetchAdminProfileApi();
+      if (!active) return;
+      if (res.ok && res.data?.profile) {
+        const next = {
+          name: res.data.profile.name || user?.name || '',
+          email: res.data.profile.email || user?.email || '',
+          mobile: res.data.profile.mobile || '',
+          department: res.data.profile.department || 'Trust & Safety',
+          photoUrl: res.data.profile.photoUrl || '',
+        };
+        setForm(next);
+        setSavedProfile(next);
+      } else if (!res.ok) {
+        setToast({
+          type: 'error',
+          title: 'Load Failed',
+          message: res.error || 'Unable to load admin profile.',
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.email, user?.name]);
+
+  const handleProfileSave = async (e) => {
     e.preventDefault();
+    if (savingProfile) return;
     if (!form?.name?.trim() || !form?.email?.trim()) {
       setToast({
         type: 'error',
@@ -37,35 +83,81 @@ export default function AdminProfilePage() {
       return;
     }
 
-    saveAdminProfile(user.id, form);
+    setSavingProfile(true);
+    const res = await updateAdminProfileApi({
+      name: form.name.trim(),
+      email: form.email.trim(),
+      mobile: form.mobile.trim(),
+      department: form.department.trim(),
+      photoUrl: form.photoUrl || '',
+    });
+    setSavingProfile(false);
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save admin profile.',
+      });
+      return;
+    }
+
+    const updated = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      mobile: form.mobile.trim(),
+      department: form.department.trim(),
+      photoUrl: form.photoUrl || '',
+    };
+    setSavedProfile(updated);
     updateSessionUser({
-      name: form.name,
-      email: form.email,
-      mobile: form.mobile,
+      name: updated.name,
+      email: updated.email,
+      mobile: updated.mobile,
+      photoUrl: updated.photoUrl,
     });
     setIsEditing(false);
     setToast({
       type: 'success',
       title: 'Admin Profile Saved',
-      message: 'Your administrator profile and photo have been saved.',
+      message: 'Your administrator profile has been saved to MySQL.',
     });
   };
 
-  const handlePassword = (e) => {
+  const handlePassword = async (e) => {
     e.preventDefault();
-    if (passwords.next.length < 6 || passwords.next !== passwords.confirm) {
+    if (savingPassword) return;
+    if (!passwords.current) {
+      setToast({
+        type: 'error',
+        title: 'Current Password Required',
+        message: 'Please enter your current password.',
+      });
+      return;
+    }
+    if (passwords.next.length < 8 || passwords.next !== passwords.confirm) {
       setToast({
         type: 'error',
         title: 'Invalid Password',
-        message: 'Passwords must match and be at least 6 characters.',
+        message: 'New passwords must match and be at least 8 characters.',
+      });
+      return;
+    }
+    setSavingPassword(true);
+    const res = await changePasswordApi(passwords.current, passwords.next);
+    setSavingPassword(false);
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: res.error || 'Unable to update password.',
       });
       return;
     }
     setPasswords({ current: '', next: '', confirm: '' });
     setToast({
       type: 'success',
-      title: 'Password Updated (Demo)',
-      message: 'Admin demo password updated.',
+      title: 'Password Updated',
+      message: 'Admin password updated successfully.',
     });
   };
 
@@ -210,14 +302,14 @@ export default function AdminProfilePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button type="submit" variant="primary">
-                Save Profile
+              <Button type="submit" variant="primary" disabled={savingProfile}>
+                {savingProfile ? 'Saving...' : 'Save Profile'}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  setForm(getAdminProfile(user));
+                  setForm(savedProfile);
                   setIsEditing(false);
                 }}
               >
@@ -228,7 +320,7 @@ export default function AdminProfilePage() {
         </Card>
       )}
 
-      <Card title="Change Password (Demo)">
+      <Card title="Change Password">
         <form onSubmit={handlePassword} className="space-y-4">
           <Input
             label="Current Password"
@@ -251,8 +343,8 @@ export default function AdminProfilePage() {
             />
           </div>
           <div className="flex items-center justify-between pt-2">
-            <Button type="submit" variant="primary">
-              Update Password
+            <Button type="submit" variant="primary" disabled={savingPassword}>
+              {savingPassword ? 'Updating...' : 'Update Password'}
             </Button>
             <Button type="button" variant="danger" onClick={logout}>
               Logout

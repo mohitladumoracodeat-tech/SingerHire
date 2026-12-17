@@ -16,8 +16,12 @@ export function createAuthRouter(dbPoolGetter = getPool) {
   router.post('/register/singer', authRateLimiter, controller.registerSinger);
   router.post('/login', authRateLimiter, controller.login);
   router.post('/forgot-password', authRateLimiter, controller.forgotPassword);
+  router.post('/forgot-password/request-otp', authRateLimiter, controller.requestOtp);
+  router.post('/forgot-password/verify-otp', authRateLimiter, controller.verifyOtp);
+  router.post('/forgot-password/reset-password', authRateLimiter, controller.resetPasswordWithOtp);
   router.get('/me', authenticateJwt, requireActiveAccount, controller.me);
   router.post('/logout', authenticateJwt, controller.logout);
+  router.post('/change-password', authenticateJwt, requireActiveAccount, controller.changePassword);
 
   return router;
 }

@@ -1,67 +1,144 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   KeyRound,
   Loader2,
+  Lock,
   Mail,
+  ShieldCheck,
 } from 'lucide-react';
-import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSplitLayout';
+import AuthSplitLayout, {
+  SoundWaveDivider,
+} from '../../components/auth/AuthSplitLayout';
 import { apiRequest } from '../../services/apiClient';
 
-function isValidIdentifier(rawValue) {
-  const trimmed = rawValue.trim();
-  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
-  const digits = trimmed.replace(/\D/g, '');
-  const isMobile = /^\d{10}$/.test(digits) && !/[a-zA-Z@]/.test(trimmed);
-  return isEmail || isMobile;
-}
-
 export default function ForgotPasswordPage() {
-  const [identifier, setIdentifier] = useState('');
+  const navigate = useNavigate();
+  const [step, setStep] = useState(1); // 1: request OTP, 2: verify OTP, 3: set password
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [serverError, setServerError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleRequest = async (e) => {
+  const handleRequestOtp = async (e) => {
     e.preventDefault();
     if (loading) return;
-
     setFieldError('');
     setServerError('');
 
-    const trimmed = identifier.trim();
-    if (!trimmed) {
-      setFieldError('Please enter your registered email or mobile number.');
-      return;
-    }
-    if (!isValidIdentifier(trimmed)) {
-      setFieldError('Enter a valid email address or 10-digit mobile number.');
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setFieldError('Please enter a valid registered email address.');
       return;
     }
 
     setLoading(true);
-    const res = await apiRequest('/auth/forgot-password', {
+    const res = await apiRequest('/auth/forgot-password/request-otp', {
       method: 'POST',
-      body: JSON.stringify({ identifier: trimmed }),
+      body: JSON.stringify({ email: trimmed }),
     });
     setLoading(false);
 
     if (!res.ok) {
-      setServerError(
-        res.error || 'Unable to process password reset request right now.'
-      );
+      setServerError(res.error || 'Unable to send verification code.');
       return;
     }
 
-    setSuccessMessage(
+    setEmail(trimmed);
+    setInfoMessage(
       res.data?.message ||
-        'Password reset instructions have been prepared for your registered account.'
+        'If an active account exists for that email, a verification code has been sent.'
     );
+    setStep(2);
+  };
+
+  const handleResendOtp = async () => {
+    if (loading) return;
+    setServerError('');
+    setLoading(true);
+    const res = await apiRequest('/auth/forgot-password/request-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    setLoading(false);
+    if (!res.ok) {
+      setServerError(res.error || 'Unable to resend verification code.');
+      return;
+    }
+    setInfoMessage(res.data?.message || 'A new verification code has been sent.');
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+    setFieldError('');
+    setServerError('');
+
+    const code = otp.trim();
+    if (!/^\d{6}$/.test(code)) {
+      setFieldError('Enter the 6-digit verification code.');
+      return;
+    }
+
+    setLoading(true);
+    const res = await apiRequest('/auth/forgot-password/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp: code }),
+    });
+    setLoading(false);
+
+    if (!res.ok || !res.data?.resetToken) {
+      setServerError(res.error || 'Verification code is invalid or expired.');
+      return;
+    }
+
+    setResetToken(res.data.resetToken);
+    setStep(3);
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+    setFieldError('');
+    setServerError('');
+
+    if (newPassword.length < 6) {
+      setFieldError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setFieldError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    const res = await apiRequest('/auth/forgot-password/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, resetToken, newPassword }),
+    });
+    setLoading(false);
+
+    if (!res.ok) {
+      setServerError(res.error || 'Failed to update password.');
+      return;
+    }
+
+    navigate('/login', {
+      replace: true,
+      state: {
+        notice:
+          res.data?.message ||
+          'Password updated successfully. Please sign in with your new password.',
+      },
+    });
   };
 
   return (
@@ -82,16 +159,22 @@ export default function ForgotPasswordPage() {
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-100 mb-2">
             <KeyRound className="w-3.5 h-3.5 text-[#2563EB]" />
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
-              Password Recovery
+              Password Recovery • 0{step}/03
             </span>
           </div>
           <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A]">
-            {successMessage ? 'Check Your Account' : 'Reset Your Password'}
+            {step === 1
+              ? 'Reset Your Password'
+              : step === 2
+                ? 'Verify Email OTP'
+                : 'Set New Password'}
           </h2>
           <p className="text-xs sm:text-sm text-[#64748B] mt-1">
-            {successMessage
-              ? 'Your password recovery request was verified by the server.'
-              : 'Enter your registered email or 10-digit mobile number to receive reset instructions.'}
+            {step === 1
+              ? 'Enter your registered email address to receive a 6-digit verification code.'
+              : step === 2
+                ? 'Enter the 6-digit verification code sent to your email.'
+                : 'Choose a strong new password for your SingerHire account.'}
           </p>
           <SoundWaveDivider />
         </div>
@@ -106,25 +189,25 @@ export default function ForgotPasswordPage() {
           </div>
         )}
 
-        {!successMessage ? (
-          <form onSubmit={handleRequest} noValidate className="space-y-4">
+        {step === 1 && (
+          <form onSubmit={handleRequestOtp} noValidate className="space-y-4">
             <div>
               <label
-                htmlFor="forgot-identifier"
+                htmlFor="forgot-email"
                 className="block text-xs sm:text-sm font-medium text-[#0F172A] mb-1"
               >
-                Registered Email or Mobile
+                Registered Email Address
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  id="forgot-identifier"
-                  type="text"
-                  autoComplete="username"
-                  placeholder="you@example.com or 9876543210"
-                  value={identifier}
+                  id="forgot-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
                   onChange={(e) => {
-                    setIdentifier(e.target.value);
+                    setEmail(e.target.value);
                     if (fieldError) setFieldError('');
                     if (serverError) setServerError('');
                   }}
@@ -146,65 +229,178 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
+              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
             >
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Sending Reset Instructions...</span>
+                  <span>Sending Verification Code...</span>
                 </>
               ) : (
                 <>
-                  <span>Send Reset Instructions</span>
+                  <span>Send OTP</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+        )}
+
+        {step === 2 && (
+          <form onSubmit={handleVerifyOtp} noValidate className="space-y-4">
+            {infoMessage && (
+              <div
+                role="status"
+                className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-800"
+              >
+                {infoMessage}
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="forgot-otp"
+                className="block text-xs sm:text-sm font-medium text-[#0F172A] mb-1"
+              >
+                6-Digit Verification Code
+              </label>
+              <div className="relative">
+                <ShieldCheck className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="forgot-otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="123456"
+                  value={otp}
+                  onChange={(e) => {
+                    setOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (fieldError) setFieldError('');
+                    if (serverError) setServerError('');
+                  }}
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 font-mono text-sm tracking-[0.25em] text-[#0F172A] transition-all focus:outline-none"
+                />
+              </div>
+              {fieldError && (
+                <p className="text-[11px] text-rose-600 mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  {fieldError}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying Code...</span>
+                </>
+              ) : (
+                <>
+                  <span>Verify OTP</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
 
-            <p className="text-center text-xs sm:text-sm text-[#64748B] pt-2 border-t border-[#E2E8F0]">
-              Remembered your password?{' '}
-              <Link
-                to="/login"
-                className="font-semibold text-[#2563EB] hover:text-[#7C3AED] transition-colors"
-              >
-                Back to Sign In
-              </Link>
-            </p>
-          </form>
-        ) : (
-          <div className="text-center space-y-4 py-2">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <div
-              role="status"
-              className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs sm:text-sm text-emerald-800"
-            >
-              {successMessage}
-            </div>
-            <p className="text-xs text-[#64748B] leading-relaxed">
-              Verified account: <span className="font-semibold text-[#0F172A]">{identifier}</span>
-            </p>
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <Link
-                to="/login"
-                className="flex-1 h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
-              >
-                <span>Back to Sign In</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+            <div className="flex items-center justify-between text-xs text-[#64748B] pt-1">
               <button
                 type="button"
-                onClick={() => {
-                  setSuccessMessage('');
-                  setIdentifier('');
-                }}
-                className="h-11 px-4 rounded-xl font-semibold text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] transition-colors cursor-pointer"
+                onClick={() => setStep(1)}
+                className="hover:text-[#0F172A] cursor-pointer"
               >
-                Try Another
+                Change Email
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleResendOtp}
+                className="font-semibold text-[#2563EB] hover:text-[#7C3AED] cursor-pointer"
+              >
+                Resend OTP
               </button>
             </div>
-          </div>
+          </form>
+        )}
+
+        {step === 3 && (
+          <form onSubmit={handleResetPassword} noValidate className="space-y-3.5">
+            <div>
+              <label
+                htmlFor="forgot-new-password"
+                className="block text-xs sm:text-sm font-medium text-[#0F172A] mb-1"
+              >
+                New Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="forgot-new-password"
+                  type="password"
+                  placeholder="Minimum 6 characters"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (fieldError) setFieldError('');
+                    if (serverError) setServerError('');
+                  }}
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 text-sm text-[#0F172A] transition-all focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="forgot-confirm-password"
+                className="block text-xs sm:text-sm font-medium text-[#0F172A] mb-1"
+              >
+                Confirm Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="forgot-confirm-password"
+                  type="password"
+                  placeholder="Re-enter password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (fieldError) setFieldError('');
+                    if (serverError) setServerError('');
+                  }}
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 text-sm text-[#0F172A] transition-all focus:outline-none"
+                />
+              </div>
+              {fieldError && (
+                <p className="text-[11px] text-rose-600 mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  {fieldError}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Updating Password...</span>
+                </>
+              ) : (
+                <>
+                  <span>Update Password</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
         )}
       </div>
     </AuthSplitLayout>

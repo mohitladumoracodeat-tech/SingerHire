@@ -235,7 +235,13 @@ export default function SingerOnboardingPage() {
       return;
     }
 
-    navigate('/singer/dashboard', { replace: true });
+    navigate('/login', {
+      replace: true,
+      state: {
+        notice:
+          'Singer application submitted! Your profile is Pending Review. Sign in to track your approval status.',
+      },
+    });
   };
 
   const toggleListValue = (field, value) => {

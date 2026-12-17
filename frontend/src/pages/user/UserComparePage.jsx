@@ -1,20 +1,54 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, Plus, X } from 'lucide-react';
 import { Button, EmptyState, PageHeader, StarRating } from '../../components/common';
-import { SINGERS } from '../../data/singers';
-import { getFavouriteIds } from '../../utils/favourites';
+import {
+  fetchPublicSingersApi,
+  fetchUserFavouritesApi,
+} from '../../services/platformApi';
+import { normalizePublicSinger } from '../../utils/singerMapper';
 
 export default function UserComparePage() {
-  const favIds = getFavouriteIds();
-  const defaultIds = useMemo(() => {
-    if (favIds.length >= 2) return favIds.slice(0, 3);
-    return SINGERS.slice(0, 3).map((s) => s.id);
-  }, [favIds]);
+  const [allSingers, setAllSingers] = useState([]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const [selectedIds, setSelectedIds] = useState(defaultIds);
-  const comparedSingers = SINGERS.filter((s) => selectedIds.includes(s.id));
-  const availableToAdd = SINGERS.filter((s) => !selectedIds.includes(s.id));
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const [sRes, fRes] = await Promise.all([
+        fetchPublicSingersApi(),
+        fetchUserFavouritesApi(),
+      ]);
+      if (!active) return;
+      const list = (sRes.ok ? sRes.data?.singers || [] : []).map(
+        normalizePublicSinger
+      );
+      const favIds = fRes.ok ? fRes.data?.favouriteIds || [] : [];
+      setAllSingers(list);
+      setSelectedIds(
+        favIds.length >= 2
+          ? favIds.slice(0, 3)
+          : list.slice(0, 3).map((s) => s.id)
+      );
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const comparedSingers = allSingers.filter((s) => selectedIds.includes(s.id));
+  const availableToAdd = allSingers.filter((s) => !selectedIds.includes(s.id));
+
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-muted">
+        Loading singers for comparison...
+      </div>
+    );
+  }
 
   const removeSinger = (id) => {
     setSelectedIds((prev) => prev.filter((item) => item !== id));

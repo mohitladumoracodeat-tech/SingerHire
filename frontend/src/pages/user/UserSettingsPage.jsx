@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -8,11 +9,22 @@ import {
   Toast,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { getUserSettings, saveUserSettings } from '../../utils/userProfile';
+import {
+  changePasswordApi,
+  deactivateUserAccountApi,
+  fetchUserProfileApi,
+  updateUserProfileApi,
+} from '../../services/platformApi';
 
 export default function UserSettingsPage() {
-  const { user } = useAuth();
-  const [settings, setSettings] = useState(() => getUserSettings(user?.id));
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const [profileBase, setProfileBase] = useState(null);
+  const [settings, setSettings] = useState({
+    emailNotifications: true,
+    smsNotifications: true,
+    marketingOptIn: false,
+  });
   const [passwords, setPasswords] = useState({
     current: '',
     next: '',
@@ -21,13 +33,33 @@ export default function UserSettingsPage() {
   const [toast, setToast] = useState(null);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
 
-  const handlePasswordSubmit = (e) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await fetchUserProfileApi();
+      if (!active) return;
+      if (res.ok && res.data?.profile) {
+        const p = res.data.profile;
+        setProfileBase(p);
+        setSettings({
+          emailNotifications: p.emailNotifications !== false,
+          smsNotifications: p.smsNotifications !== false,
+          marketingOptIn: Boolean(p.marketingOptIn),
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     if (!passwords.current || passwords.next.length < 6) {
       setToast({
         type: 'error',
         title: 'Invalid Password',
-        message: 'New password must be at least 6 characters.',
+        message: 'Current password and a new password (min 6 characters) are required.',
       });
       return;
     }
@@ -39,22 +71,43 @@ export default function UserSettingsPage() {
       });
       return;
     }
+    const res = await changePasswordApi(passwords.current, passwords.next);
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: res.error || 'Could not update password.',
+      });
+      return;
+    }
     setPasswords({ current: '', next: '', confirm: '' });
     setToast({
       type: 'success',
       title: 'Password Updated',
-      message: 'Demo password updated successfully.',
+      message: 'Your password has been updated.',
     });
   };
 
-  const toggleSetting = (key) => {
+  const toggleSetting = async (key) => {
     const next = { ...settings, [key]: !settings[key] };
     setSettings(next);
-    saveUserSettings(user?.id, next);
+    const res = await updateUserProfileApi({
+      ...(profileBase || {}),
+      ...next,
+    });
+    if (!res.ok) {
+      setSettings(settings);
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save notification settings.',
+      });
+      return;
+    }
     setToast({
       type: 'info',
       title: 'Preferences Saved',
-      message: 'Notification settings updated.',
+      message: 'Notification settings saved to your account.',
     });
   };
 
@@ -74,7 +127,7 @@ export default function UserSettingsPage() {
         />
       )}
 
-      <Card title="Change Password (Demo)">
+      <Card title="Change Password">
         <form onSubmit={handlePasswordSubmit} className="space-y-4">
           <Input
             label="Current Password"
@@ -133,7 +186,7 @@ export default function UserSettingsPage() {
 
       <Card title="Account Deactivation">
         <p className="text-sm text-text-muted mb-4">
-          Temporarily deactivate your demo account. You can reactivate anytime.
+          Deactivating your account will sign you out and disable access.
         </p>
         <Button variant="danger" onClick={() => setDeactivateOpen(true)}>
           Deactivate Account
@@ -143,14 +196,19 @@ export default function UserSettingsPage() {
       <ConfirmDialog
         isOpen={deactivateOpen}
         onClose={() => setDeactivateOpen(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
+          const res = await deactivateUserAccountApi();
           setDeactivateOpen(false);
-          saveUserSettings(user?.id, { ...settings, deactivated: true });
-          setToast({
-            type: 'warning',
-            title: 'Account Deactivated (Demo)',
-            message: 'Your account has been marked as deactivated in demo mode.',
-          });
+          if (!res.ok) {
+            setToast({
+              type: 'error',
+              title: 'Deactivation Failed',
+              message: res.error || 'Could not deactivate account.',
+            });
+            return;
+          }
+          await logout();
+          navigate('/login', { replace: true });
         }}
         title="Deactivate Account?"
         description="Are you sure you want to deactivate your account?"

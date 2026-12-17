@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   Badge,
@@ -8,34 +8,49 @@ import {
   PageHeader,
   Toast,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
 import {
-  getSingerRequests,
-  resolveSingerProfileId,
-} from '../../utils/hiringRequests';
-import {
-  getSingerAvailability,
-  saveSingerAvailability,
-} from '../../utils/singerData';
+  fetchSingerAvailabilityApi,
+  saveSingerAvailabilityDateApi,
+} from '../../services/platformApi';
 
 export default function SingerAvailabilityPage() {
-  const { user } = useAuth();
-  const profileId = resolveSingerProfileId(user);
-  const bookedDates = new Set(
-    getSingerRequests(profileId)
-      .filter((r) => r.status === 'Accepted')
-      .map((r) => r.eventDate)
-  );
-
+  const [bookedDates, setBookedDates] = useState(new Set());
+  const [pendingDates, setPendingDates] = useState(new Set());
+  const [bookings, setBookings] = useState([]);
   const [currentDate, setCurrentDate] = useState(new Date(2026, 11, 1));
-  const [availability, setAvailability] = useState(() =>
-    getSingerAvailability(user?.id)
-  );
+  const [availability, setAvailability] = useState({});
   const [selectedDay, setSelectedDay] = useState(null);
   const [draftStatus, setDraftStatus] = useState('Available');
   const [draftNote, setDraftNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await fetchSingerAvailabilityApi();
+      if (!active || !res.ok || !res.data) return;
+      const availMap = {};
+      (res.data.dates || []).forEach((d) => {
+        availMap[d.eventDate] = {
+          status: d.status === 'Blocked' ? 'Unavailable' : 'Available',
+          note: d.note || '',
+        };
+      });
+      const bList = res.data.bookings || [];
+      setAvailability(availMap);
+      setBookings(bList);
+      setBookedDates(
+        new Set(bList.filter((b) => b.status === 'Accepted').map((b) => b.eventDate))
+      );
+      setPendingDates(
+        new Set(bList.filter((b) => b.status === 'Pending').map((b) => b.eventDate))
+      );
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -81,16 +96,30 @@ export default function SingerAvailabilityPage() {
     setDraftStatus(status);
   };
 
-  const handleSaveDay = () => {
+  const handleSaveDay = async () => {
     if (!selectedDay || !hasChanges || saving) return;
     setSaving(true);
-    const next = {
-      ...availability,
-      [selectedDay]: { status: draftStatus, note: draftNote },
-    };
-    setAvailability(next);
-    saveSingerAvailability(user.id, next);
+    const apiStatus = draftStatus === 'Unavailable' ? 'Blocked' : 'Available';
+    const res = await saveSingerAvailabilityDateApi(
+      selectedDay,
+      apiStatus,
+      draftNote
+    );
     setSaving(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to update availability.',
+      });
+      return;
+    }
+
+    setAvailability((prev) => ({
+      ...prev,
+      [selectedDay]: { status: draftStatus, note: draftNote },
+    }));
     setToast({
       type: 'success',
       title: 'Availability Saved',
@@ -178,9 +207,32 @@ export default function SingerAvailabilityPage() {
               <span className="h-2.5 w-2.5 rounded-full bg-danger" /> Unavailable
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Booked
+              <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Confirmed Booking ({bookedDates.size})
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-warning" /> Pending Request ({pendingDates.size})
             </span>
           </div>
+          {bookings.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-border space-y-2">
+              <p className="text-xs font-semibold text-text-main">
+                Upcoming Booking &amp; Enquiry Dates
+              </p>
+              <div className="space-y-1.5">
+                {bookings.slice(0, 6).map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between text-xs rounded-xl bg-background px-3 py-2 border border-border"
+                  >
+                    <span className="text-text-main font-medium">
+                      {b.eventDate} &bull; {b.eventType} ({b.venueName}, {b.city})
+                    </span>
+                    <Badge status={b.status}>{b.status}</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </Card>
 
         <Card title="Selected Date">

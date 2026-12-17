@@ -1,64 +1,45 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiRequest } from '../services/apiClient';
-import {
-  clearAuthStorage,
-  getStoredSession,
-  getStoredToken,
-  setStoredSession,
-  setStoredToken,
-} from '../utils/auth';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(getStoredSession);
-  const [authLoading, setAuthLoading] = useState(() => Boolean(getStoredToken()));
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const restoreSession = useCallback(async () => {
-    const token = getStoredToken();
-    if (!token) {
-      clearAuthStorage();
-      setUser(null);
-      setAuthLoading(false);
-      return null;
-    }
-
     setAuthLoading(true);
     const res = await apiRequest('/auth/me', { method: 'GET' });
     if (res.ok && res.data?.user) {
-      setStoredSession(res.data.user);
       setUser(res.data.user);
       setAuthLoading(false);
       return res.data.user;
     }
 
-    if (res.status === 401 || res.status === 403) {
-      clearAuthStorage();
-      setUser(null);
-    }
+    setUser(null);
     setAuthLoading(false);
     return null;
   }, []);
 
   useEffect(() => {
-    if (getStoredToken()) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      restoreSession();
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    restoreSession();
   }, [restoreSession]);
 
-  const login = async (identifier, password) => {
+  const login = async (identifier, password, rememberMe = true) => {
     const res = await apiRequest('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ identifier: identifier.trim(), password }),
+      body: JSON.stringify({
+        identifier: identifier.trim(),
+        password,
+        rememberMe,
+      }),
     });
 
-    if (!res.ok || !res.data?.token || !res.data?.user) {
+    if (!res.ok || !res.data?.user) {
       return { ok: false, error: res.error || 'Login failed.' };
     }
 
-    setStoredToken(res.data.token);
-    setStoredSession(res.data.user);
     setUser(res.data.user);
     return { ok: true, user: res.data.user };
   };
@@ -75,13 +56,10 @@ export function AuthProvider({ children }) {
       }),
     });
 
-    if (!res.ok || !res.data?.token || !res.data?.user) {
+    if (!res.ok || !res.data?.user) {
       return { ok: false, error: res.error || 'Registration failed.' };
     }
 
-    setStoredToken(res.data.token);
-    setStoredSession(res.data.user);
-    setUser(res.data.user);
     return { ok: true, user: res.data.user };
   };
 
@@ -110,21 +88,15 @@ export function AuthProvider({ children }) {
       }),
     });
 
-    if (!res.ok || !res.data?.token || !res.data?.user) {
+    if (!res.ok || !res.data?.user) {
       return { ok: false, error: res.error || 'Singer registration failed.' };
     }
 
-    setStoredToken(res.data.token);
-    setStoredSession(res.data.user);
-    setUser(res.data.user);
     return { ok: true, user: res.data.user };
   };
 
   const logout = async () => {
-    if (getStoredToken()) {
-      await apiRequest('/auth/logout', { method: 'POST' });
-    }
-    clearAuthStorage();
+    await apiRequest('/auth/logout', { method: 'POST' });
     setUser(null);
   };
 
@@ -132,9 +104,7 @@ export function AuthProvider({ children }) {
 
   const updateSessionUser = (updates) => {
     if (!user) return;
-    const next = { ...user, ...updates };
-    setStoredSession(next);
-    setUser(next);
+    setUser({ ...user, ...updates });
   };
 
   return (
@@ -142,7 +112,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         authLoading,
-        isAuthenticated: Boolean(user && getStoredToken()),
+        isAuthenticated: Boolean(user),
         login,
         registerUser,
         registerSinger,

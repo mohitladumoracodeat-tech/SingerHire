@@ -2,7 +2,6 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { PageLoader } from './Loader';
 import { useAuth } from '../../context/AuthContext';
 import { getDashboardPathByRole } from '../../utils/auth';
-import { getSingerProfileData } from '../../utils/singerData';
 
 export function ProtectedRoute({
   allowedRoles = [],
@@ -28,8 +27,7 @@ export function ProtectedRoute({
   }
 
   if (requireApprovedSinger && user.role === 'singer') {
-    const profile = getSingerProfileData(user);
-    const singerStatus = user.status || profile?.status || 'Pending Review';
+    const singerStatus = user.status || 'Pending Review';
     if (singerStatus !== 'Approved') {
       return <Navigate to="/singer/pending-approval" replace />;
     }
@@ -47,8 +45,7 @@ export function GuestOnlyRoute({ children }) {
 
   if (isAuthenticated && user?.role) {
     if (user.role === 'singer') {
-      const profile = getSingerProfileData(user);
-      const singerStatus = user.status || profile?.status || 'Pending Review';
+      const singerStatus = user.status || 'Pending Review';
       if (singerStatus !== 'Approved') {
         return <Navigate to="/singer/pending-approval" replace />;
       }

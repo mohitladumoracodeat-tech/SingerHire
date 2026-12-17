@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { getPool } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
+import { createNotification } from './notificationService.js';
 
 function parseAuditLog(raw) {
   if (!raw) return [];
@@ -135,7 +136,18 @@ export function createHiringRequestService(dbPoolGetter = getPool) {
       'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1',
       [result.insertId]
     );
-    return toHiringRequestDto(rows[0]);
+    const created = rows[0];
+    if (singerUserId) {
+      await createNotification(pool, {
+        recipientUserId: singerUserId,
+        type: 'hiring_request',
+        title: 'New Hiring Enquiry',
+        message: `New ${data.eventType} enquiry (${reference}) for ${data.eventDate} in ${data.city}.`,
+        link: '/singer/enquiries',
+        dedupeKey: `hr_new_${created.id}`,
+      }).catch(() => {});
+    }
+    return toHiringRequestDto(created);
   }
 
   async function listMyRequests(userId) {
@@ -227,70 +239,150 @@ export function createHiringRequestService(dbPoolGetter = getPool) {
       'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1',
       [requestId]
     );
+    if (row.singer_user_id) {
+      await createNotification(pool, {
+        recipientUserId: row.singer_user_id,
+        type: 'booking_cancelled',
+        title: 'Booking Cancelled',
+        message: `Request ${row.reference} for ${formatDateOnly(row.event_date)} was cancelled by the client.`,
+        link: '/singer/enquiries',
+        dedupeKey: `hr_cancel_${row.id}`,
+      }).catch(() => {});
+    }
     return toHiringRequestDto(updatedRows[0]);
   }
 
   async function updateBySinger(requestId, singerUserId, updates) {
     const pool = dbPoolGetter();
-    const [rows] = await pool.query(
-      'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1',
-      [requestId]
-    );
-    if (rows.length === 0) {
-      throw new AppError('Hiring request not found.', 404);
-    }
+    const hasTx = typeof pool.getConnection === 'function';
+    const conn = hasTx ? await pool.getConnection() : pool;
 
-    const row = rows[0];
-    if (!isSingerOwner(row, singerUserId)) {
-      throw new AppError(
-        'You do not have permission to modify this enquiry.',
-        403
+    try {
+      if (hasTx) await conn.beginTransaction();
+
+      const [rows] = await conn.query(
+        hasTx
+          ? 'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1 FOR UPDATE'
+          : 'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1',
+        [requestId]
       );
-    }
+      if (rows.length === 0) {
+        throw new AppError('Hiring request not found.', 404);
+      }
 
-    let nextStatus = row.status;
-    let nextRejection = row.rejection_reason;
-    const nextLog = [...parseAuditLog(row.audit_log)];
-
-    if (updates.status) {
-      if (row.status !== 'Pending') {
+      const row = rows[0];
+      if (!isSingerOwner(row, singerUserId)) {
         throw new AppError(
-          `Only Pending enquiries can be ${updates.status.toLowerCase()}.`,
-          400
+          'You do not have permission to modify this enquiry.',
+          403
         );
       }
-      nextStatus = updates.status;
-      if (updates.status === 'Rejected') {
-        nextRejection = updates.rejectionReason;
+
+      let nextStatus = row.status;
+      let nextRejection = row.rejection_reason;
+      const nextLog = [...parseAuditLog(row.audit_log)];
+
+      if (updates.status) {
+        if (row.status !== 'Pending') {
+          throw new AppError(
+            `Only Pending enquiries can be ${updates.status.toLowerCase()}.`,
+            400
+          );
+        }
+
+        if (updates.status === 'Accepted') {
+          const eventDateStr = formatDateOnly(row.event_date);
+          try {
+            const [blocked] = await conn.query(
+              `SELECT id FROM singer_availability
+               WHERE singer_user_id = ? AND event_date = ? AND status = 'Blocked'
+               LIMIT 1`,
+              [singerUserId, eventDateStr]
+            );
+            if (blocked.length > 0) {
+              throw new AppError(
+                `Date ${eventDateStr} is blocked on your availability calendar.`,
+                409
+              );
+            }
+
+            const [conflicts] = await conn.query(
+              `SELECT id, reference FROM hiring_requests
+               WHERE (singer_user_id = ? OR singer_key = ?)
+                 AND event_date = ?
+                 AND status = 'Accepted'
+                 AND id <> ?
+               LIMIT 1`,
+              [singerUserId, String(singerUserId), eventDateStr, requestId]
+            );
+            if (conflicts.length > 0) {
+              throw new AppError(
+                `Double-booking conflict: you already have a confirmed booking (${conflicts[0].reference}) on ${eventDateStr}.`,
+                409
+              );
+            }
+          } catch (err) {
+            if (err instanceof AppError) throw err;
+          }
+        }
+
+        nextStatus = updates.status;
+        if (updates.status === 'Rejected') {
+          nextRejection = updates.rejectionReason;
+        }
+        nextLog.push({
+          action: `Singer marked as ${updates.status}`,
+          reason: updates.rejectionReason || 'Accepted by singer',
+          at: new Date().toISOString().slice(0, 10),
+        });
       }
-      nextLog.push({
-        action: `Singer marked as ${updates.status}`,
-        reason: updates.rejectionReason || 'Accepted by singer',
-        at: new Date().toISOString().slice(0, 10),
-      });
+
+      const nextNote =
+        updates.singerNote !== undefined ? updates.singerNote : row.singer_note;
+
+      await conn.query(
+        `UPDATE hiring_requests
+         SET status = ?, rejection_reason = ?, singer_note = ?, audit_log = ?
+         WHERE id = ?`,
+        [
+          nextStatus,
+          nextRejection,
+          nextNote,
+          JSON.stringify(nextLog),
+          requestId,
+        ]
+      );
+
+      if (updates.status) {
+        await createNotification(conn, {
+          recipientUserId: row.user_id,
+          type: updates.status === 'Accepted' ? 'booking_confirmed' : 'booking_rejected',
+          title:
+            updates.status === 'Accepted'
+              ? 'Booking Confirmed!'
+              : 'Booking Request Declined',
+          message:
+            updates.status === 'Accepted'
+              ? `${row.singer_name} accepted your request ${row.reference} for ${formatDateOnly(row.event_date)}.`
+              : `${row.singer_name} declined request ${row.reference}: ${updates.rejectionReason}`,
+          link: `/user/requests/${row.id}`,
+          dedupeKey: `hr_${updates.status.toLowerCase()}_${row.id}`,
+        }).catch(() => {});
+      }
+
+      if (hasTx) await conn.commit();
+
+      const [updatedRows] = await conn.query(
+        'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1',
+        [requestId]
+      );
+      return toHiringRequestDto(updatedRows[0]);
+    } catch (err) {
+      if (hasTx) await conn.rollback();
+      throw err;
+    } finally {
+      if (hasTx) conn.release();
     }
-
-    const nextNote =
-      updates.singerNote !== undefined ? updates.singerNote : row.singer_note;
-
-    await pool.query(
-      `UPDATE hiring_requests
-       SET status = ?, rejection_reason = ?, singer_note = ?, audit_log = ?
-       WHERE id = ?`,
-      [
-        nextStatus,
-        nextRejection,
-        nextNote,
-        JSON.stringify(nextLog),
-        requestId,
-      ]
-    );
-
-    const [updatedRows] = await pool.query(
-      'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1',
-      [requestId]
-    );
-    return toHiringRequestDto(updatedRows[0]);
   }
 
   async function listAllForAdmin() {

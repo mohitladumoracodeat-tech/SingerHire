@@ -1,15 +1,46 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Input, Modal, PageHeader, Toast } from '../../components/common';
-import { getCmsData, saveCmsData } from '../../utils/adminData';
+import {
+  fetchAdminSettingApi,
+  saveAdminSettingApi,
+} from '../../services/platformApi';
+
+const DEFAULT_CMS = {
+  heroHeadline: 'Find Your Perfect Voice for Every Occasion',
+  heroSubheadline:
+    'Discover verified playback singers, Sufi ensembles, classical maestros, and live bands for weddings, concerts, and corporate events.',
+  featuredTitle: 'Featured Singers',
+  aboutIntro:
+    'SingerHire connects event organizers with verified vocalists across India.',
+  contactEmail: 'hello@singerhire.com',
+  contactPhone: '+91 98765 43210',
+  contactAddress: 'Mumbai, Maharashtra, India',
+};
 
 export default function AdminCmsPage() {
-  const [cms, setCms] = useState(getCmsData);
+  const [cms, setCms] = useState(DEFAULT_CMS);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await fetchAdminSettingApi('cms');
+      if (!active) return;
+      if (res.ok && res.data?.value) {
+        setCms((prev) => ({ ...prev, ...res.data.value }));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!cms.heroHeadline.trim() || !cms.contactEmail.trim()) {
       setToast({
         type: 'error',
@@ -18,11 +49,21 @@ export default function AdminCmsPage() {
       });
       return;
     }
-    saveCmsData(cms);
+    setSaving(true);
+    const res = await saveAdminSettingApi('cms', cms);
+    setSaving(false);
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save CMS content.',
+      });
+      return;
+    }
     setToast({
       type: 'success',
       title: 'CMS Updated',
-      message: 'Public website content has been saved to localStorage.',
+      message: 'Public website content has been saved to MySQL.',
     });
   };
 

@@ -1,23 +1,18 @@
-import { getStoredToken } from '../utils/auth';
-
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
 export async function apiRequest(path, options = {}) {
-  const token = getStoredToken();
   const headers = {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'SingerHire',
     ...(options.headers || {}),
   };
-
-  if (token && !headers.Authorization) {
-    headers.Authorization = `Bearer ${token}`;
-  }
 
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
+      credentials: 'include',
       headers,
     });
   } catch {

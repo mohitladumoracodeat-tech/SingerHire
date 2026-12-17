@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarCheck,
@@ -17,21 +17,62 @@ import {
   SingerCard,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { SINGERS } from '../../data/singers';
-import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
-import { getUserRequests } from '../../utils/hiringRequests';
+import { fetchMyHiringRequestsApi } from '../../services/hiringRequestApi';
+import {
+  fetchPublicSingersApi,
+  fetchUserFavouritesApi,
+  toggleUserFavouriteApi,
+} from '../../services/platformApi';
+import { normalizePublicSinger } from '../../utils/singerMapper';
 
 export default function UserDashboardPage() {
   const { user } = useAuth();
-  const [favourites, setFavourites] = useState(getFavouriteIds);
-  const requests = getUserRequests(user?.id);
+  const [favourites, setFavourites] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [recommended, setRecommended] = useState([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [hrRes, favRes, sngRes] = await Promise.all([
+        fetchMyHiringRequestsApi(),
+        fetchUserFavouritesApi(),
+        fetchPublicSingersApi(),
+      ]);
+      if (!active) return;
+      if (!hrRes.ok) {
+        setError(hrRes.error || 'Failed to load dashboard data.');
+      } else {
+        setRequests(hrRes.requests || []);
+      }
+      if (favRes.ok && favRes.data?.favouriteIds) {
+        setFavourites(favRes.data.favouriteIds);
+      }
+      if (sngRes.ok && sngRes.data?.singers) {
+        setRecommended(
+          sngRes.data.singers.slice(0, 3).map(normalizePublicSinger)
+        );
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleFav = async (id) => {
+    const res = await toggleUserFavouriteApi(id);
+    if (res.ok && res.data?.favouriteIds) {
+      setFavourites(res.data.favouriteIds);
+    } else if (!res.ok) {
+      setError(res.error || 'Unable to update favourite.');
+    }
+  };
 
   const totalCount = requests.length;
   const pendingCount = requests.filter((r) => r.status === 'Pending').length;
   const acceptedCount = requests.filter((r) => r.status === 'Accepted').length;
   const savedCount = favourites.length;
-
-  const recommended = SINGERS.filter((s) => s.featured).slice(0, 3);
 
   const columns = [
     { key: 'singerName', label: 'Singer' },
@@ -73,6 +114,15 @@ export default function UserDashboardPage() {
           </div>
         }
       />
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error}
+        </div>
+      )}
 
       {/* Stitch KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
@@ -175,7 +225,7 @@ export default function UserDashboardPage() {
               key={singer.id}
               singer={singer}
               isFavourite={favourites.includes(singer.id)}
-              onToggleFavourite={(id) => setFavourites(toggleFavouriteId(id))}
+              onToggleFavourite={handleToggleFav}
             />
           ))}
         </div>

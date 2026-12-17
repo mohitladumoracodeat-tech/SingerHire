@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
+  CheckCircle2,
   Disc3,
   Eye,
   EyeOff,
@@ -14,21 +15,10 @@ import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSpl
 import { useAuth } from '../../context/AuthContext';
 import { getDashboardPathByRole } from '../../utils/auth';
 
-const REMEMBERED_IDENTIFIER_KEY = 'singerhire_remembered_identifier';
-
-function getInitialRememberedIdentifier() {
-  try {
-    return localStorage.getItem(REMEMBERED_IDENTIFIER_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
 export default function LoginPage() {
-  const initialIdentifier = getInitialRememberedIdentifier();
-  const [identifier, setIdentifier] = useState(initialIdentifier);
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(Boolean(initialIdentifier));
+  const [rememberMe, setRememberMe] = useState(true);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginErrors, setLoginErrors] = useState({});
   const [serverError, setServerError] = useState('');
@@ -37,7 +27,12 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const resolveSafeRedirect = (role) => {
+  const noticeMessage = location.state?.notice || '';
+
+  const resolveSafeRedirect = (role, status) => {
+    if (role === 'singer' && status !== 'Approved') {
+      return '/singer/pending-approval';
+    }
     const defaultPath = getDashboardPathByRole(role);
     const from = location.state?.from;
     const rawPath =
@@ -82,7 +77,7 @@ export default function LoginPage() {
     if (Object.keys(errors).length > 0) return;
 
     setLoading(true);
-    const res = await login(trimmedId, password);
+    const res = await login(trimmedId, password, rememberMe);
     setLoading(false);
 
     if (!res.ok) {
@@ -90,17 +85,9 @@ export default function LoginPage() {
       return;
     }
 
-    try {
-      if (rememberMe) {
-        localStorage.setItem(REMEMBERED_IDENTIFIER_KEY, trimmedId);
-      } else {
-        localStorage.removeItem(REMEMBERED_IDENTIFIER_KEY);
-      }
-    } catch {
-      // ignore storage errors
-    }
-
-    navigate(resolveSafeRedirect(res.user.role), { replace: true });
+    navigate(resolveSafeRedirect(res.user.role, res.user.status), {
+      replace: true,
+    });
   };
 
   return (
@@ -122,6 +109,16 @@ export default function LoginPage() {
             </p>
             <SoundWaveDivider />
           </div>
+
+          {noticeMessage && !serverError && (
+            <div
+              role="status"
+              className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs sm:text-sm text-emerald-800 flex items-start gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+              <span>{noticeMessage}</span>
+            </div>
+          )}
 
           {serverError && (
             <div

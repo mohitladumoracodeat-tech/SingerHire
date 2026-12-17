@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Badge,
   Button,
@@ -11,16 +11,17 @@ import {
   Select,
   Toast,
 } from '../../components/common';
+import { fetchAdminHiringRequestsApi } from '../../services/hiringRequestApi';
 import {
-  getAllRequestsForAdmin,
-  getAllUsersForAdmin,
-  toggleUserAccountStatus,
-} from '../../utils/adminData';
+  fetchAdminUsersApi,
+  updateAdminUserStatusApi,
+} from '../../services/platformApi';
 
 const PER_PAGE = 10;
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState(getAllUsersForAdmin);
+  const [users, setUsers] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [sortBy, setSortBy] = useState('name');
@@ -28,6 +29,36 @@ export default function AdminUsersPage() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [confirmUser, setConfirmUser] = useState(null);
   const [toast, setToast] = useState(null);
+
+  const loadData = useCallback(async () => {
+    const [uRes, rRes] = await Promise.all([
+      fetchAdminUsersApi(),
+      fetchAdminHiringRequestsApi(),
+    ]);
+    if (uRes.ok && uRes.data?.users) {
+      setUsers(
+        uRes.data.users.map((u) => ({
+          ...u,
+          status: u.accountStatus,
+          registeredAt: String(u.createdAt || '').slice(0, 10),
+        }))
+      );
+    } else if (!uRes.ok) {
+      setToast({
+        type: 'error',
+        title: 'Load Failed',
+        message: uRes.error || 'Unable to load users.',
+      });
+    }
+    if (rRes.ok) {
+      setRequests(rRes.requests || []);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadData();
+  }, [loadData]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -175,7 +206,7 @@ export default function AdminUsersPage() {
             <p><span className="text-text-muted">Status:</span> {selectedUser.status}</p>
             <div className="pt-4 border-t border-border">
               <p className="font-semibold text-text-main mb-2">Request History</p>
-              {getAllRequestsForAdmin()
+              {requests
                 .filter((r) => r.userId === selectedUser.id)
                 .map((r) => (
                   <div key={r.id} className="text-xs py-1.5 border-b border-border last:border-0">
@@ -190,15 +221,25 @@ export default function AdminUsersPage() {
       <ConfirmDialog
         isOpen={Boolean(confirmUser)}
         onClose={() => setConfirmUser(null)}
-        onConfirm={() => {
-          toggleUserAccountStatus(confirmUser.id);
-          setUsers(getAllUsersForAdmin());
+        onConfirm={async () => {
+          const nextStatus =
+            confirmUser.status === 'Active' ? 'Suspended' : 'Active';
+          const res = await updateAdminUserStatusApi(confirmUser.id, nextStatus);
+          setConfirmUser(null);
+          if (!res.ok) {
+            setToast({
+              type: 'error',
+              title: 'Update Failed',
+              message: res.error || 'Unable to update user status.',
+            });
+            return;
+          }
+          await loadData();
           setToast({
             type: 'success',
             title: 'User Status Updated',
-            message: `${confirmUser.name} status has been updated.`,
+            message: `${confirmUser.name} is now ${nextStatus}.`,
           });
-          setConfirmUser(null);
         }}
         title={`${confirmUser?.status === 'Active' ? 'Deactivate' : 'Activate'} User?`}
         description={`Are you sure you want to change account status for ${confirmUser?.name}?`}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
 import {
@@ -10,19 +10,45 @@ import {
   Select,
   Toast,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
-import { getSupportTickets, saveSupportTicket } from '../../utils/userProfile';
+import {
+  createSupportTicketApi,
+  fetchMySupportTicketsApi,
+} from '../../services/platformApi';
 
 export default function UserSupportPage() {
-  const { user } = useAuth();
   const [category, setCategory] = useState('Booking');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
-  const [tickets, setTickets] = useState(() => getSupportTickets(user?.id));
+  const [tickets, setTickets] = useState([]);
+  const [, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchMySupportTicketsApi();
+      if (!active) return;
+      if (res.ok && res.data?.tickets) {
+        setTickets(res.data.tickets);
+      } else {
+        setToast({
+          type: 'error',
+          title: 'Load Failed',
+          message: res.error || 'Unable to load support tickets.',
+        });
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!subject.trim() || !message.trim()) {
       setToast({
         type: 'error',
@@ -31,14 +57,30 @@ export default function UserSupportPage() {
       });
       return;
     }
-    saveSupportTicket(user?.id, { category, subject: subject.trim(), message: message.trim() });
-    setTickets(getSupportTickets(user?.id));
+    setSubmitting(true);
+    const res = await createSupportTicketApi({
+      category,
+      subject: subject.trim(),
+      message: message.trim(),
+    });
+    setSubmitting(false);
+
+    if (!res.ok || !res.data?.ticket) {
+      setToast({
+        type: 'error',
+        title: 'Submission Failed',
+        message: res.error || 'Unable to create support ticket.',
+      });
+      return;
+    }
+
+    setTickets((prev) => [res.data.ticket, ...prev]);
     setSubject('');
     setMessage('');
     setToast({
       type: 'success',
       title: 'Support Request Submitted',
-      message: 'Your support ticket has been saved.',
+      message: `Ticket ${res.data.ticket.reference} has been saved.`,
     });
   };
 

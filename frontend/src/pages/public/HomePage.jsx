@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -15,27 +15,76 @@ import {
 import {
   Button,
   Card,
+  EmptyState,
   SectionHeader,
   SingerCard,
-  StarRating,
 } from '../../components/common';
-import { SINGERS } from '../../data/singers';
-import { CATEGORIES, TESTIMONIALS } from '../../data/publicContent';
-import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
 import heroConcertImg from '../../assets/hero-concert.jpg';
 import { useAuth } from '../../context/AuthContext';
+import {
+  fetchPublicCategoriesApi,
+  fetchPublicCmsApi,
+  fetchPublicSingersApi,
+  fetchUserFavouritesApi,
+  toggleUserFavouriteApi,
+} from '../../services/platformApi';
+import { normalizePublicSinger } from '../../utils/singerMapper';
 
 export default function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [favourites, setFavourites] = useState(getFavouriteIds);
+  const [favourites, setFavourites] = useState([]);
+  const [allSingers, setAllSingers] = useState([]);
+  const [featuredSingers, setFeaturedSingers] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [cms, setCms] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchCity, setSearchCity] = useState('');
 
-  const featuredSingers = SINGERS.filter((s) => s.featured);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const [sRes, cRes, cmsRes] = await Promise.all([
+        fetchPublicSingersApi(),
+        fetchPublicCategoriesApi(),
+        fetchPublicCmsApi(),
+      ]);
+      if (!active) return;
+      if (sRes.ok && sRes.data?.singers) {
+        const normalized = sRes.data.singers.map(normalizePublicSinger);
+        setAllSingers(normalized);
+        setFeaturedSingers(normalized.slice(0, 6));
+      }
+      if (cRes.ok && cRes.data?.categories) {
+        setCategories(cRes.data.categories);
+      }
+      if (cmsRes.ok && cmsRes.data?.cms) {
+        setCms(cmsRes.data.cms);
+      }
+      if (user?.role === 'user') {
+        const fRes = await fetchUserFavouritesApi();
+        if (active && fRes.ok && fRes.data?.favouriteIds) {
+          setFavourites(fRes.data.favouriteIds);
+        }
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.role]);
 
-  const handleToggleFav = (id) => {
-    setFavourites(toggleFavouriteId(id));
+  const handleToggleFav = async (id) => {
+    if (user?.role !== 'user') {
+      navigate('/login');
+      return;
+    }
+    const res = await toggleUserFavouriteApi(id);
+    if (res.ok && res.data?.favouriteIds) {
+      setFavourites(res.data.favouriteIds);
+    }
   };
 
   const handleHeroSearch = (e) => {
@@ -56,18 +105,17 @@ export default function HomePage() {
             <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-secondary-container text-secondary border border-purple-200/70">
               <Sparkles className="h-3.5 w-3.5" />
               <span className="text-xs font-semibold">
-                2,400+ Verified Independent &amp; Pro Vocalists
+                Verified Independent &amp; Pro Vocalists
               </span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-[3.35rem] font-bold tracking-tight text-text-main leading-[1.12]">
-              Book unforgettable voices for every stage and celebration.
+              {cms?.heroHeadline || 'Book unforgettable voices for every stage and celebration.'}
             </h1>
 
             <p className="text-base sm:text-lg text-text-muted max-w-xl leading-relaxed">
-              Discover curated playback, Sufi, classical, and live band singers.
-              Audition studio portfolios, compare transparent pricing, and send
-              direct hiring requests in minutes.
+              {cms?.heroSubheadline ||
+                'Discover curated playback, Sufi, classical, and live band singers. Audition studio portfolios, compare transparent pricing, and send direct hiring requests in minutes.'}
             </p>
 
             {/* Singer Discovery Search Bar */}
@@ -217,16 +265,29 @@ export default function HomePage() {
             </Link>
           }
         />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {featuredSingers.map((singer) => (
-            <SingerCard
-              key={singer.id}
-              singer={singer}
-              isFavourite={favourites.includes(singer.id)}
-              onToggleFavourite={handleToggleFav}
-            />
-          ))}
-        </div>
+        {loading ? (
+          <div className="py-10 text-center text-sm text-text-muted">
+            Loading verified singers...
+          </div>
+        ) : featuredSingers.length === 0 ? (
+          <EmptyState
+            title="No approved singers yet"
+            description="Approved singers will appear here as soon as their profiles are verified."
+            actionLabel="Become a Singer"
+            onAction={() => navigate('/register/singer')}
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {featuredSingers.map((singer) => (
+              <SingerCard
+                key={singer.id}
+                singer={singer}
+                isFavourite={favourites.includes(singer.id)}
+                onToggleFavourite={handleToggleFav}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Browse by Categories */}
@@ -236,25 +297,40 @@ export default function HomePage() {
             title="Browse by Category"
             description="Find the exact musical vibe for your wedding, corporate event, or concert."
           />
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {CATEGORIES.map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/explore-singers?genre=${encodeURIComponent(cat.name)}`}
-                className="rounded-[18px] border border-border bg-background p-5 hover:border-primary/40 hover:bg-primary-container/60 transition-colors flex items-center justify-between gap-3"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-text-main">{cat.name}</p>
-                  <p className="text-xs text-text-muted mt-0.5 tabular-nums">
-                    {cat.count}+ Singers
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-container text-primary shrink-0">
-                  <Music className="h-5 w-5" />
-                </span>
-              </Link>
-            ))}
-          </div>
+          {categories.length === 0 ? (
+            <EmptyState
+              title="No categories available"
+              description="Categories added by the platform team will appear here."
+            />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {categories.map((cat) => {
+                const count = allSingers.filter(
+                  (s) =>
+                    s.genres.includes(cat.name) ||
+                    s.eventTypes.includes(cat.name) ||
+                    s.city === cat.name
+                ).length;
+                return (
+                  <Link
+                    key={cat.id}
+                    to={`/explore-singers?genre=${encodeURIComponent(cat.name)}`}
+                    className="rounded-[18px] border border-border bg-background p-5 hover:border-primary/40 hover:bg-primary-container/60 transition-colors flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-text-main">{cat.name}</p>
+                      <p className="text-xs text-text-muted mt-0.5 tabular-nums">
+                        {count} {count === 1 ? 'Singer' : 'Singers'}
+                      </p>
+                    </div>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-container text-primary shrink-0">
+                      <Music className="h-5 w-5" />
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -315,26 +391,18 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Testimonials */}
+      {/* Client Reviews */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14">
         <SectionHeader
-          title="Loved by Event Hosts"
-          description="What clients say about booking on SingerHire."
+          title="Verified Client Reviews"
+          description="Feedback from completed bookings on SingerHire."
         />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {TESTIMONIALS.map((item) => (
-            <Card key={item.id} className="rounded-[18px]">
-              <StarRating rating={item.rating} />
-              <p className="mt-3 text-sm text-text-main leading-relaxed">
-                &ldquo;{item.quote}&rdquo;
-              </p>
-              <div className="mt-4 pt-3 border-t border-border">
-                <p className="text-sm font-semibold text-text-main">{item.name}</p>
-                <p className="text-xs text-text-muted">{item.role}</p>
-              </div>
-            </Card>
-          ))}
-        </div>
+        <EmptyState
+          title="Explore verified singer reviews on artist profiles"
+          description="All ratings and reviews on SingerHire come from completed bookings and are displayed on each singer's profile."
+          actionLabel="Explore Singers"
+          onAction={() => navigate('/explore-singers')}
+        />
       </section>
     </div>
   );

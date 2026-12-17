@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GitCompare, X } from 'lucide-react';
 import {
@@ -11,19 +11,51 @@ import {
   SingerCard,
   Toast,
 } from '../../components/common';
-import { SINGERS } from '../../data/singers';
-import { getFavouriteIds, toggleFavouriteId } from '../../utils/favourites';
+import {
+  fetchPublicSingersApi,
+  fetchUserFavouritesApi,
+  toggleUserFavouriteApi,
+} from '../../services/platformApi';
+import { normalizePublicSinger } from '../../utils/singerMapper';
 
 export default function UserFavouritesPage() {
-  const [favouriteIds, setFavouriteIds] = useState(getFavouriteIds);
+  const [allSingers, setAllSingers] = useState([]);
+  const [favouriteIds, setFavouriteIds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('name');
   const [compareIds, setCompareIds] = useState([]);
   const [toastMsg, setToastMsg] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const [favRes, sngRes] = await Promise.all([
+        fetchUserFavouritesApi(),
+        fetchPublicSingersApi(),
+      ]);
+      if (!active) return;
+      if (!favRes.ok) {
+        setError(favRes.error || 'Failed to load favourites.');
+      } else {
+        setFavouriteIds(favRes.data?.favouriteIds || []);
+        setError('');
+      }
+      if (sngRes.ok && sngRes.data?.singers) {
+        setAllSingers(sngRes.data.singers.map(normalizePublicSinger));
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const favouriteSingers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SINGERS.filter(
+    return allSingers.filter(
       (s) =>
         favouriteIds.includes(s.id) &&
         (!q ||
@@ -34,9 +66,9 @@ export default function UserFavouritesPage() {
       if (sortBy === 'fee') return a.startingFee - b.startingFee;
       return a.name.localeCompare(b.name);
     });
-  }, [favouriteIds, query, sortBy]);
+  }, [allSingers, favouriteIds, query, sortBy]);
 
-  const compareSingers = SINGERS.filter((s) => compareIds.includes(s.id));
+  const compareSingers = allSingers.filter((s) => compareIds.includes(s.id));
 
   const toggleCompare = (id) => {
     if (compareIds.includes(id)) {
@@ -95,7 +127,22 @@ export default function UserFavouritesPage() {
         </div>
       )}
 
-      {favouriteSingers.length === 0 ? (
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <Card>
+          <p className="py-6 text-center text-sm text-text-muted">
+            Loading saved singers...
+          </p>
+        </Card>
+      ) : favouriteSingers.length === 0 ? (
         <EmptyState
           title="No saved singers yet"
           description="Tap the heart icon on any singer card to save them here."
@@ -111,9 +158,14 @@ export default function UserFavouritesPage() {
                 <SingerCard
                   singer={singer}
                   isFavourite
-                  onToggleFavourite={(id) => {
-                    setFavouriteIds(toggleFavouriteId(id));
-                    setCompareIds((prev) => prev.filter((c) => c !== id));
+                  onToggleFavourite={async (id) => {
+                    const res = await toggleUserFavouriteApi(id);
+                    if (res.ok && res.data?.favouriteIds) {
+                      setFavouriteIds(res.data.favouriteIds);
+                      setCompareIds((prev) => prev.filter((c) => c !== id));
+                    } else if (!res.ok) {
+                      setError(res.error || 'Unable to update favourite.');
+                    }
                   }}
                 />
                 <Button

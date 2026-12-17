@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { DashboardShell } from './DashboardShell';
 import { useAuth } from '../../context/AuthContext';
-import { getSingerProfileData } from '../../utils/singerData';
 
 const SINGER_NAV_ITEMS = [
   { to: '/singer/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -32,9 +31,8 @@ const SINGER_NAV_ITEMS = [
 
 export function SingerLayout({ profileStatus, children }) {
   const { user } = useAuth();
-  const profile = user ? getSingerProfileData(user) : null;
-  const resolvedStatus = profileStatus || profile?.status || user?.status || 'Pending Review';
-  const resolvedName = profile?.stageName || user?.name || 'Singer';
+  const resolvedStatus = profileStatus || user?.status || 'Pending Review';
+  const resolvedName = user?.stageName || user?.name || 'Singer';
   const resolvedSubtitle =
     resolvedStatus === 'Approved' ? 'Verified Vocalist' : 'Artist Account';
 

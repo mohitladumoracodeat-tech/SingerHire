@@ -96,7 +96,12 @@ export default function RegisterPage() {
       setServerError(res.error || 'Registration failed.');
       return;
     }
-    navigate('/user/dashboard', { replace: true });
+    navigate('/login', {
+      replace: true,
+      state: {
+        notice: 'Account created successfully! Please sign in with your credentials.',
+      },
+    });
   };
 
   const passwordStrength = evaluatePasswordStrength(form.password);

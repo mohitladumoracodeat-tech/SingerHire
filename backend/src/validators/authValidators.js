@@ -126,3 +126,39 @@ export function validateForgotPassword(body) {
   }
   return { ok: true, data: { isEmail: false, identifier: mobile } };
 }
+
+export function validateOtpRequest(body) {
+  const email = normalizeEmail(body?.email || body?.identifier);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: 'Please enter a valid registered email address.' };
+  }
+  return { ok: true, data: { email } };
+}
+
+export function validateOtpVerify(body) {
+  const email = normalizeEmail(body?.email);
+  const otp = String(body?.otp || '').trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: 'Valid email is required.' };
+  }
+  if (!/^\d{6}$/.test(otp)) {
+    return { ok: false, error: 'Enter the 6-digit verification code.' };
+  }
+  return { ok: true, data: { email, otp } };
+}
+
+export function validateOtpResetPassword(body) {
+  const email = normalizeEmail(body?.email);
+  const resetToken = String(body?.resetToken || '').trim();
+  const newPassword = String(body?.newPassword || '');
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: 'Valid email is required.' };
+  }
+  if (!resetToken) {
+    return { ok: false, error: 'OTP verification token is required.' };
+  }
+  if (newPassword.length < 6) {
+    return { ok: false, error: 'New password must be at least 6 characters.' };
+  }
+  return { ok: true, data: { email, resetToken, newPassword } };
+}

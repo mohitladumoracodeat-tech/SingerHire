@@ -1,26 +1,43 @@
+import { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
-import { EmptyState, PageHeader, StarRating } from '../../components/common';
+import { EmptyState, PageHeader, StarRating, Toast } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { SINGERS } from '../../data/singers';
-import { resolveSingerProfileId } from '../../utils/hiringRequests';
-import { getSingerReviews } from '../../utils/reviews';
+import { fetchSingerReviewsApi } from '../../services/platformApi';
 
 export default function SingerReviewsPage() {
   const { user } = useAuth();
-  const profileId = resolveSingerProfileId(user);
-  const publicSinger = SINGERS.find((s) => s.id === profileId);
-  const userReviews = getSingerReviews(profileId);
+  const [allReviews, setAllReviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const allReviews = [
-    ...userReviews.map((r) => ({
-      id: r.id,
-      author: 'Client Review',
-      rating: r.rating,
-      date: r.createdAt,
-      comment: r.feedback,
-    })),
-    ...(publicSinger?.reviews || []),
-  ];
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchSingerReviewsApi(user.id);
+      if (!active) return;
+      if (res.ok && res.data?.reviews) {
+        setAllReviews(
+          res.data.reviews.map((r) => ({
+            id: r.id,
+            author: r.reviewerName || 'Client Review',
+            rating: Number(r.rating || 0),
+            date: String(r.createdAt || '').slice(0, 10),
+            comment: r.comment || '',
+          }))
+        );
+        setError('');
+      } else {
+        setAllReviews([]);
+        setError(res.error || 'Unable to load reviews.');
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   const avg =
     allReviews.length > 0

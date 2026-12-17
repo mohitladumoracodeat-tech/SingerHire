@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Edit2, Plus, Trash2 } from 'lucide-react';
 import {
   Button,
@@ -11,11 +11,12 @@ import {
   Select,
   Toast,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
 import {
-  getSingerServices,
-  saveSingerServices,
-} from '../../utils/singerData';
+  addSingerServiceApi,
+  deleteSingerServiceApi,
+  fetchSingerServicesApi,
+  updateSingerServiceApi,
+} from '../../services/platformApi';
 
 const CATEGORIES = [
   'Wedding',
@@ -26,13 +27,47 @@ const CATEGORIES = [
   'Other',
 ].map((c) => ({ value: c, label: c }));
 
+function mapServiceRow(s) {
+  return {
+    id: s.id,
+    title: s.title,
+    category: s.included_gear || 'Wedding',
+    description: s.description || '',
+    duration: s.duration || '2 hours',
+    format: 'Solo',
+    price: Number(s.price || 0),
+    unit: s.pricing_unit || 'Per Event',
+  };
+}
+
 export default function SingerServicesPage() {
-  const { user } = useAuth();
-  const [services, setServices] = useState(() => getSingerServices(user?.id));
+  const [services, setServices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
   const [toast, setToast] = useState(null);
+
+  const loadServices = useCallback(async () => {
+    setLoading(true);
+    const res = await fetchSingerServicesApi();
+    if (res.ok && res.data?.services) {
+      setServices(res.data.services.map(mapServiceRow));
+    } else if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Load Failed',
+        message: res.error || 'Unable to load services.',
+      });
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadServices();
+  }, [loadServices]);
 
   const [form, setForm] = useState({
     title: '',
@@ -64,29 +99,48 @@ export default function SingerServicesPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.price) {
+    if (submitting) return;
+    if (!form.title.trim() || !form.price || Number(form.price) <= 0) {
       setToast({
         type: 'error',
         title: 'Missing Fields',
-        message: 'Service title and starting price are required.',
+        message: 'Service title and a valid starting price are required.',
       });
       return;
     }
 
-    const payload = { ...form, price: Number(form.price) };
-    const next = editing
-      ? services.map((s) => (s.id === editing.id ? { ...s, ...payload } : s))
-      : [...services, { id: `srv-${Date.now()}`, ...payload }];
+    const payload = {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      price: Number(form.price),
+      duration: form.duration,
+      pricingUnit: form.unit,
+      includedGear: form.category,
+    };
 
-    setServices(next);
-    saveSingerServices(user.id, next);
+    setSubmitting(true);
+    const res = editing
+      ? await updateSingerServiceApi(editing.id, payload)
+      : await addSingerServiceApi(payload);
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save service package.',
+      });
+      return;
+    }
+
+    await loadServices();
     setModalOpen(false);
     setToast({
       type: 'success',
       title: 'Service Saved',
-      message: 'Your service offering has been updated.',
+      message: 'Your service offering has been saved.',
     });
   };
 
@@ -223,11 +277,23 @@ export default function SingerServicesPage() {
       <ConfirmDialog
         isOpen={Boolean(deleteId)}
         onClose={() => setDeleteId(null)}
-        onConfirm={() => {
-          const next = services.filter((s) => s.id !== deleteId);
-          setServices(next);
-          saveSingerServices(user.id, next);
+        onConfirm={async () => {
+          const res = await deleteSingerServiceApi(deleteId);
           setDeleteId(null);
+          if (!res.ok) {
+            setToast({
+              type: 'error',
+              title: 'Delete Failed',
+              message: res.error || 'Unable to delete service.',
+            });
+            return;
+          }
+          await loadServices();
+          setToast({
+            type: 'info',
+            title: 'Service Deleted',
+            message: 'Service package removed.',
+          });
         }}
         title="Delete Service?"
         description="Are you sure you want to remove this service package?"

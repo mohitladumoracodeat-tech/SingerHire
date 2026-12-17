@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -20,22 +20,57 @@ import {
   Select,
   Toast,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
 import {
-  getSingerPortfolio,
-  saveSingerPortfolio,
-} from '../../utils/singerData';
+  addSingerPortfolioApi,
+  deleteSingerPortfolioApi,
+  fetchSingerPortfolioApi,
+  updateSingerPortfolioApi,
+} from '../../services/platformApi';
 
 const TABS = ['Audio', 'Video', 'Images', 'Performances'];
 
+function mapPortfolioRow(r) {
+  return {
+    id: r.id,
+    type: r.media_type || 'Video',
+    title: r.title,
+    description: r.description || '',
+    url: r.media_url || '',
+    imageUrl: r.image_url || '',
+    featured: Boolean(r.is_featured),
+    displayOrder: r.display_order || 0,
+  };
+}
+
 export default function SingerPortfolioPage() {
-  const { user } = useAuth();
-  const [items, setItems] = useState(() => getSingerPortfolio(user?.id));
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('Video');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
   const [toast, setToast] = useState(null);
+
+  const loadPortfolio = useCallback(async () => {
+    setLoading(true);
+    const res = await fetchSingerPortfolioApi();
+    if (res.ok && res.data?.items) {
+      setItems(res.data.items.map(mapPortfolioRow));
+    } else if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Load Failed',
+        message: res.error || 'Unable to load portfolio items.',
+      });
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadPortfolio();
+  }, [loadPortfolio]);
 
   const [form, setForm] = useState({
     type: 'Video',
@@ -74,8 +109,9 @@ export default function SingerPortfolioPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!form.title.trim()) {
       setToast({
         type: 'error',
@@ -93,19 +129,31 @@ export default function SingerPortfolioPage() {
       return;
     }
 
-    let next;
-    if (editingItem) {
-      next = items.map((i) =>
-        i.id === editingItem.id ? { ...i, ...form } : i
-      );
-    } else {
-      next = [
-        ...items,
-        { id: `pf-${Date.now()}`, ...form, featured: false },
-      ];
+    const payload = {
+      title: form.title.trim(),
+      mediaType: form.type,
+      category: form.type,
+      mediaUrl: form.url.trim(),
+      imageUrl: form.imageUrl,
+      description: form.description.trim(),
+    };
+
+    setSubmitting(true);
+    const res = editingItem
+      ? await updateSingerPortfolioApi(editingItem.id, payload)
+      : await addSingerPortfolioApi(payload);
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save portfolio item.',
+      });
+      return;
     }
-    setItems(next);
-    saveSingerPortfolio(user.id, next);
+
+    await loadPortfolio();
     setModalOpen(false);
     setToast({
       type: 'success',
@@ -114,15 +162,25 @@ export default function SingerPortfolioPage() {
     });
   };
 
-  const toggleFeatured = (id) => {
-    const next = items.map((i) =>
-      i.id === id ? { ...i, featured: !i.featured } : i
+  const toggleFeatured = async (id) => {
+    const target = items.find((i) => i.id === id);
+    if (!target) return;
+    const nextFeatured = !target.featured;
+    setItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, featured: nextFeatured } : i))
     );
-    setItems(next);
-    saveSingerPortfolio(user.id, next);
+    const res = await updateSingerPortfolioApi(id, { isFeatured: nextFeatured });
+    if (!res.ok) {
+      await loadPortfolio();
+      setToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: res.error || 'Unable to update featured status.',
+      });
+    }
   };
 
-  const moveItem = (id, dir) => {
+  const moveItem = async (id, dir) => {
     const idx = items.findIndex((i) => i.id === id);
     if (idx < 0) return;
     const target = idx + dir;
@@ -130,7 +188,10 @@ export default function SingerPortfolioPage() {
     const next = [...items];
     [next[idx], next[target]] = [next[target], next[idx]];
     setItems(next);
-    saveSingerPortfolio(user.id, next);
+    await Promise.all([
+      updateSingerPortfolioApi(next[idx].id, { displayOrder: idx }),
+      updateSingerPortfolioApi(next[target].id, { displayOrder: target }),
+    ]);
   };
 
   return (
@@ -321,11 +382,23 @@ export default function SingerPortfolioPage() {
       <ConfirmDialog
         isOpen={Boolean(deleteId)}
         onClose={() => setDeleteId(null)}
-        onConfirm={() => {
-          const next = items.filter((i) => i.id !== deleteId);
-          setItems(next);
-          saveSingerPortfolio(user.id, next);
+        onConfirm={async () => {
+          const res = await deleteSingerPortfolioApi(deleteId);
           setDeleteId(null);
+          if (!res.ok) {
+            setToast({
+              type: 'error',
+              title: 'Delete Failed',
+              message: res.error || 'Unable to delete portfolio item.',
+            });
+            return;
+          }
+          await loadPortfolio();
+          setToast({
+            type: 'info',
+            title: 'Item Deleted',
+            message: 'Portfolio item removed.',
+          });
         }}
         title="Delete Portfolio Item?"
         description="Are you sure you want to remove this item from your portfolio?"

@@ -313,7 +313,7 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
     singerToken = body.token;
   });
 
-  it('6. User login succeeds with email or mobile', async () => {
+  it('6. User login sets HttpOnly cookie and omits token from JSON body', async () => {
     const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -323,12 +323,18 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
       }),
     });
     const body = await res.json();
+    const setCookie = res.headers.get('set-cookie') || '';
     assert.equal(res.status, 200);
     assert.equal(body.user.role, 'user');
     assert.equal(body.user.password_hash, undefined);
+    assert.equal(body.token, undefined);
+    assert.match(setCookie, /singerhire_session=/);
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Lax/i);
+    userToken = setCookie.split(';')[0];
   });
 
-  it('7 & 10. Pending Review Singer login is allowed', async () => {
+  it('7 & 10. Pending Review Singer login is allowed and sets HttpOnly cookie', async () => {
     const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -338,12 +344,16 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
       }),
     });
     const body = await res.json();
+    const setCookie = res.headers.get('set-cookie') || '';
     assert.equal(res.status, 200);
     assert.equal(body.user.role, 'singer');
     assert.equal(body.user.status, 'Pending Review');
+    assert.equal(body.token, undefined);
+    assert.match(setCookie, /singerhire_session=/);
+    singerToken = setCookie.split(';')[0];
   });
 
-  it('8. Admin login succeeds with provisioned admin account', async () => {
+  it('8. Admin login succeeds with provisioned admin account and sets HttpOnly cookie', async () => {
     const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -353,9 +363,12 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
       }),
     });
     const body = await res.json();
+    const setCookie = res.headers.get('set-cookie') || '';
     assert.equal(res.status, 200);
     assert.equal(body.user.role, 'admin');
-    adminToken = body.token;
+    assert.equal(body.token, undefined);
+    assert.match(setCookie, /singerhire_session=/);
+    adminToken = setCookie.split(';')[0];
   });
 
   it('9. Invalid credentials are rejected with 401', async () => {
@@ -401,27 +414,36 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
     assert.equal(res.status, 401);
   });
 
-  it('15. Role authorization rejects user on admin route and allows admin', async () => {
+  it('15. Role authorization rejects user on admin route and allows admin via HttpOnly cookie', async () => {
     const userRes = await fetch(`${baseUrl}/api/v1/test-admin-only`, {
-      headers: { Authorization: `Bearer ${userToken}` },
+      headers: { Cookie: userToken },
     });
     assert.equal(userRes.status, 403);
 
     const adminRes = await fetch(`${baseUrl}/api/v1/test-admin-only`, {
-      headers: { Authorization: `Bearer ${adminToken}` },
+      headers: { Cookie: adminToken },
     });
     assert.equal(adminRes.status, 200);
   });
 
-  it('14. Logout revokes JWT and subsequent protected requests fail with 401', async () => {
+  it('14. CSRF blocks state-changing cookie requests without X-Requested-With; Logout revokes session & clears cookie', async () => {
+    const csrfBlockedRes = await fetch(`${baseUrl}/api/v1/auth/logout`, {
+      method: 'POST',
+      headers: { Cookie: singerToken },
+    });
+    assert.equal(csrfBlockedRes.status, 403);
+
     const logoutRes = await fetch(`${baseUrl}/api/v1/auth/logout`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${singerToken}` },
+      headers: {
+        Cookie: singerToken,
+        'X-Requested-With': 'SingerHire',
+      },
     });
     assert.equal(logoutRes.status, 200);
 
     const meRes = await fetch(`${baseUrl}/api/v1/auth/me`, {
-      headers: { Authorization: `Bearer ${singerToken}` },
+      headers: { Cookie: singerToken },
     });
     assert.equal(meRes.status, 401);
   });
