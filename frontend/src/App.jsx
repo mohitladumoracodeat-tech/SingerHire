@@ -1,6 +1,7 @@
 import {
   createBrowserRouter,
   createRoutesFromElements,
+  Navigate,
   Route,
   RouterProvider,
 } from 'react-router-dom';
@@ -68,8 +69,10 @@ import AdminProfilePage from './pages/admin/AdminProfilePage';
 const router = createBrowserRouter(
   createRoutesFromElements(
     <>
-      {/* Internal Design System Verification */}
-      <Route path="/design-system" element={<DesignSystemDemo />} />
+      {/* Internal Design System Verification (development only) */}
+      {import.meta.env.DEV && (
+        <Route path="/design-system" element={<DesignSystemDemo />} />
+      )}
 
       {/* Public Website */}
       <Route element={<PublicLayout />}>
@@ -84,21 +87,21 @@ const router = createBrowserRouter(
         <Route path="/privacy" element={<LegalPage type="privacy" />} />
         <Route path="/cancellation-policy" element={<LegalPage type="cancellation" />} />
         <Route path="/access-denied" element={<AccessDeniedPage />} />
-
-        {/* Guest-only Auth Routes */}
-        <Route element={<GuestOnlyRoute />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/register/singer" element={<SingerOnboardingPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        </Route>
-
         <Route path="*" element={<NotFoundPage />} />
+      </Route>
+
+      {/* Guest-only Standalone Auth Routes (independent of PublicLayout) */}
+      <Route element={<GuestOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/register/singer" element={<SingerOnboardingPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
 
       {/* User Panel */}
       <Route element={<ProtectedRoute allowedRoles={['user']} />}>
         <Route path="/user" element={<UserLayout />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<UserDashboardPage />} />
           <Route path="explore" element={<UserExplorePage />} />
           <Route path="favourites" element={<UserFavouritesPage />} />
@@ -118,23 +121,33 @@ const router = createBrowserRouter(
       {/* Singer Panel */}
       <Route element={<ProtectedRoute allowedRoles={['singer']} />}>
         <Route path="/singer" element={<SingerLayout />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<SingerDashboardPage />} />
           <Route path="profile" element={<SingerProfilePagePanel />} />
           <Route path="portfolio" element={<SingerPortfolioPage />} />
           <Route path="services" element={<SingerServicesPage />} />
-          <Route path="availability" element={<SingerAvailabilityPage />} />
-          <Route path="enquiries" element={<SingerEnquiriesPage />} />
-          <Route path="reviews" element={<SingerReviewsPage />} />
-          <Route path="insights" element={<SingerInsightsPage />} />
           <Route path="settings" element={<SingerSettingsPage />} />
           <Route path="support" element={<SingerSupportPage />} />
           <Route path="pending-approval" element={<SingerPendingApprovalPage />} />
+
+          {/* Approved Singer Only Features */}
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={['singer']} requireApprovedSinger />
+            }
+          >
+            <Route path="availability" element={<SingerAvailabilityPage />} />
+            <Route path="enquiries" element={<SingerEnquiriesPage />} />
+            <Route path="reviews" element={<SingerReviewsPage />} />
+            <Route path="insights" element={<SingerInsightsPage />} />
+          </Route>
         </Route>
       </Route>
 
       {/* Admin Panel */}
       <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
         <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboardPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="singers" element={<AdminSingersPage />} />

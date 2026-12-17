@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import {
   Badge,
@@ -12,29 +12,60 @@ import {
   StatusTimeline,
   Toast,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
 import {
-  cancelUserRequest,
-  getUserRequestById,
-} from '../../utils/hiringRequests';
+  cancelMyHiringRequestApi,
+  fetchHiringRequestByIdApi,
+} from '../../services/hiringRequestApi';
 
 export default function UserRequestDetailPage() {
   const { requestId } = useParams();
-  const { user } = useAuth();
-  const [request, setRequest] = useState(() =>
-    getUserRequestById(user?.id, requestId)
-  );
+  const navigate = useNavigate();
+  const [request, setRequest] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchHiringRequestByIdApi(requestId);
+      if (!active) return;
+      if (!res.ok) {
+        setLoadError(res.error || 'This hiring request does not exist or belongs to another account.');
+        setRequest(null);
+      } else {
+        setRequest(res.request);
+        setLoadError('');
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [requestId]);
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-muted">
+        Loading hiring request details...
+      </div>
+    );
+  }
 
   if (!request) {
     return (
       <EmptyState
         title="Request not found"
-        description="This hiring request does not exist or belongs to another account."
+        description={
+          loadError ||
+          'This hiring request does not exist or belongs to another account.'
+        }
         actionLabel="Back to Requests"
-        onAction={() => (window.location.href = '/user/requests')}
+        onAction={() => navigate('/user/requests')}
       />
     );
   }
@@ -42,14 +73,22 @@ export default function UserRequestDetailPage() {
   const canCancel =
     request.status === 'Pending' || request.status === 'Accepted';
 
-  const handleConfirmCancel = (e) => {
+  const handleConfirmCancel = async (e) => {
     e.preventDefault();
-    const updated = cancelUserRequest(
-      user.id,
+    if (submitting) return;
+    setSubmitting(true);
+    const res = await cancelMyHiringRequestApi(
       request.id,
       reason.trim() || 'Cancelled by user'
     );
-    setRequest(updated);
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setToastMsg(res.error || 'Failed to cancel hiring request.');
+      return;
+    }
+
+    setRequest(res.request);
     setCancelOpen(false);
     setToastMsg('Hiring request has been cancelled.');
   };

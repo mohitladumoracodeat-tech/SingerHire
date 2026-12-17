@@ -181,11 +181,40 @@ export function createAuthService(dbPoolGetter = getPool) {
     await pool.query('DELETE FROM revoked_tokens WHERE expires_at < NOW()');
   }
 
+  async function requestPasswordReset({ isEmail, identifier }) {
+    const pool = dbPoolGetter();
+    const field = isEmail ? 'email' : 'mobile';
+    const [rows] = await pool.query(
+      `SELECT id, account_status FROM users WHERE ${field} = ? LIMIT 1`,
+      [identifier]
+    );
+
+    if (rows.length === 0) {
+      throw new AppError(
+        'No registered account found for that email or mobile number.',
+        404
+      );
+    }
+
+    if (rows[0].account_status !== 'Active') {
+      throw new AppError(
+        'Your account is suspended. Please contact support.',
+        403
+      );
+    }
+
+    return {
+      message:
+        'Password reset instructions have been prepared for your registered account.',
+    };
+  }
+
   return {
     registerUser,
     registerSinger,
     login,
     logout,
+    requestPasswordReset,
   };
 }
 

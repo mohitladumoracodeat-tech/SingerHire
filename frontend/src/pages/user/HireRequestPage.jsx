@@ -12,7 +12,7 @@ import {
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { SINGERS } from '../../data/singers';
-import { createHiringRequest } from '../../utils/hiringRequests';
+import { createHiringRequestApi } from '../../services/hiringRequestApi';
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -26,6 +26,7 @@ export default function HireRequestPage() {
 
   const [step, setStep] = useState('form'); // form | review | done
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [createdReq, setCreatedReq] = useState(null);
 
   const [form, setForm] = useState({
@@ -75,14 +76,24 @@ export default function HireRequestPage() {
     setStep('review');
   };
 
-  const handleConfirmSubmit = () => {
-    const req = createHiringRequest(user.id, {
+  const handleConfirmSubmit = async () => {
+    if (submitting) return;
+    setError('');
+    setSubmitting(true);
+    const res = await createHiringRequestApi({
       singerId: singer.id,
       singerName: singer.name,
       singerCity: singer.city,
       ...form,
     });
-    setCreatedReq(req);
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setError(res.error || 'Failed to submit hiring request.');
+      return;
+    }
+
+    setCreatedReq(res.request);
     setStep('done');
   };
 
@@ -289,12 +300,25 @@ export default function HireRequestPage() {
               {form.contactDetails}
             </p>
           </div>
+          {error && (
+            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+              {error}
+            </div>
+          )}
           <div className="mt-6 flex gap-3">
-            <Button variant="outline" onClick={() => setStep('form')}>
+            <Button
+              variant="outline"
+              disabled={submitting}
+              onClick={() => setStep('form')}
+            >
               Back &amp; Edit
             </Button>
-            <Button variant="primary" onClick={handleConfirmSubmit}>
-              Submit Hiring Request
+            <Button
+              variant="primary"
+              disabled={submitting}
+              onClick={handleConfirmSubmit}
+            >
+              {submitting ? 'Submitting...' : 'Submit Hiring Request'}
             </Button>
           </div>
         </Card>

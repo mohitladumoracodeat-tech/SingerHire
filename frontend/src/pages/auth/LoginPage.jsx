@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -14,16 +14,47 @@ import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSpl
 import { useAuth } from '../../context/AuthContext';
 import { getDashboardPathByRole } from '../../utils/auth';
 
+const REMEMBERED_IDENTIFIER_KEY = 'singerhire_remembered_identifier';
+
+function getInitialRememberedIdentifier() {
+  try {
+    return localStorage.getItem(REMEMBERED_IDENTIFIER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 export default function LoginPage() {
-  const [identifier, setIdentifier] = useState('');
+  const initialIdentifier = getInitialRememberedIdentifier();
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(Boolean(initialIdentifier));
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginErrors, setLoginErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const resolveSafeRedirect = (role) => {
+    const defaultPath = getDashboardPathByRole(role);
+    const from = location.state?.from;
+    const rawPath =
+      typeof from === 'string'
+        ? from
+        : from?.pathname
+          ? `${from.pathname}${from.search || ''}`
+          : '';
+    if (!rawPath || !rawPath.startsWith('/') || rawPath.startsWith('//')) {
+      return defaultPath;
+    }
+    const rolePrefix = `/${role}`;
+    if (rawPath === rolePrefix || rawPath.startsWith(`${rolePrefix}/`)) {
+      return rawPath;
+    }
+    return defaultPath;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -31,8 +62,15 @@ export default function LoginPage() {
 
     setServerError('');
     const errors = {};
-    if (!identifier.trim()) {
+    const trimmedId = identifier.trim();
+    const digitsOnly = trimmedId.replace(/\D/g, '');
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedId);
+    const isMobile = /^\d{10}$/.test(digitsOnly) && !/[a-zA-Z@]/.test(trimmedId);
+
+    if (!trimmedId) {
       errors.identifier = 'Please enter your email address or mobile number.';
+    } else if (!isEmail && !isMobile) {
+      errors.identifier = 'Enter a valid email address or 10-digit mobile number.';
     }
     if (!password) {
       errors.password = 'Please enter your password.';
@@ -44,7 +82,7 @@ export default function LoginPage() {
     if (Object.keys(errors).length > 0) return;
 
     setLoading(true);
-    const res = await login(identifier, password);
+    const res = await login(trimmedId, password);
     setLoading(false);
 
     if (!res.ok) {
@@ -52,7 +90,17 @@ export default function LoginPage() {
       return;
     }
 
-    navigate(getDashboardPathByRole(res.user.role), { replace: true });
+    try {
+      if (rememberMe) {
+        localStorage.setItem(REMEMBERED_IDENTIFIER_KEY, trimmedId);
+      } else {
+        localStorage.removeItem(REMEMBERED_IDENTIFIER_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    navigate(resolveSafeRedirect(res.user.role), { replace: true });
   };
 
   return (

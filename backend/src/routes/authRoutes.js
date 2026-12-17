@@ -15,6 +15,7 @@ export function createAuthRouter(dbPoolGetter = getPool) {
   router.post('/register/user', authRateLimiter, controller.registerUser);
   router.post('/register/singer', authRateLimiter, controller.registerSinger);
   router.post('/login', authRateLimiter, controller.login);
+  router.post('/forgot-password', authRateLimiter, controller.forgotPassword);
   router.get('/me', authenticateJwt, requireActiveAccount, controller.me);
   router.post('/logout', authenticateJwt, controller.logout);
 

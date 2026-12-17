@@ -1,12 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Badge,
   DataTable,
   PageHeader,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
-import { getUserRequests } from '../../utils/hiringRequests';
+import { fetchMyHiringRequestsApi } from '../../services/hiringRequestApi';
 
 const TABS = [
   'All',
@@ -18,9 +17,29 @@ const TABS = [
 ];
 
 export default function UserRequestsPage() {
-  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('All');
-  const requests = getUserRequests(user?.id);
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchMyHiringRequestsApi();
+      if (!active) return;
+      if (!res.ok) {
+        setError(res.error || 'Failed to load hiring requests.');
+      } else {
+        setRequests(res.requests);
+        setError('');
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filtered =
     activeTab === 'All'
@@ -84,12 +103,27 @@ export default function UserRequestsPage() {
         ))}
       </div>
 
-      <DataTable
-        columns={columns}
-        data={filtered}
-        emptyTitle={`No ${activeTab === 'All' ? '' : activeTab.toLowerCase()} requests`}
-        emptyDescription="Your hiring requests will appear here."
-      />
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-muted">
+          Loading your hiring requests...
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filtered}
+          emptyTitle={`No ${activeTab === 'All' ? '' : activeTab.toLowerCase()} requests`}
+          emptyDescription="Your hiring requests will appear here."
+        />
+      )}
     </div>
   );
 }

@@ -6,40 +6,62 @@ import {
   ArrowRight,
   CheckCircle2,
   KeyRound,
-  Lock,
+  Loader2,
   Mail,
 } from 'lucide-react';
 import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSplitLayout';
+import { apiRequest } from '../../services/apiClient';
+
+function isValidIdentifier(rawValue) {
+  const trimmed = rawValue.trim();
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+  const digits = trimmed.replace(/\D/g, '');
+  const isMobile = /^\d{10}$/.test(digits) && !/[a-zA-Z@]/.test(trimmed);
+  return isEmail || isMobile;
+}
 
 export default function ForgotPasswordPage() {
-  const [step, setStep] = useState(1); // 1: request, 2: reset, 3: done
   const [identifier, setIdentifier] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [serverError, setServerError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleRequest = (e) => {
+  const handleRequest = async (e) => {
     e.preventDefault();
-    setError('');
-    if (!identifier.trim()) {
-      setError('Please enter your registered email or mobile number.');
-      return;
-    }
-    setStep(2);
-  };
+    if (loading) return;
 
-  const handleReset = (e) => {
-    e.preventDefault();
-    setError('');
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters.');
+    setFieldError('');
+    setServerError('');
+
+    const trimmed = identifier.trim();
+    if (!trimmed) {
+      setFieldError('Please enter your registered email or mobile number.');
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
+    if (!isValidIdentifier(trimmed)) {
+      setFieldError('Enter a valid email address or 10-digit mobile number.');
       return;
     }
-    setStep(3);
+
+    setLoading(true);
+    const res = await apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ identifier: trimmed }),
+    });
+    setLoading(false);
+
+    if (!res.ok) {
+      setServerError(
+        res.error || 'Unable to process password reset request right now.'
+      );
+      return;
+    }
+
+    setSuccessMessage(
+      res.data?.message ||
+        'Password reset instructions have been prepared for your registered account.'
+    );
   };
 
   return (
@@ -64,29 +86,27 @@ export default function ForgotPasswordPage() {
             </span>
           </div>
           <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A]">
-            {step === 3 ? 'Password Updated' : 'Reset Your Password'}
+            {successMessage ? 'Check Your Account' : 'Reset Your Password'}
           </h2>
           <p className="text-xs sm:text-sm text-[#64748B] mt-1">
-            {step === 1
-              ? 'Simulated demo recovery — no real email or SMS is dispatched.'
-              : step === 2
-                ? 'Choose a new password for this demo session.'
-                : 'Your simulated demo reset is complete.'}
+            {successMessage
+              ? 'Your password recovery request was verified by the server.'
+              : 'Enter your registered email or 10-digit mobile number to receive reset instructions.'}
           </p>
           <SoundWaveDivider />
         </div>
 
-        {error && (
+        {serverError && (
           <div
             role="alert"
             className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm text-rose-700 flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-            <span>{error}</span>
+            <span>{serverError}</span>
           </div>
         )}
 
-        {step === 1 && (
+        {!successMessage ? (
           <form onSubmit={handleRequest} noValidate className="space-y-4">
             <div>
               <label
@@ -100,105 +120,90 @@ export default function ForgotPasswordPage() {
                 <input
                   id="forgot-identifier"
                   type="text"
+                  autoComplete="username"
                   placeholder="you@example.com or 9876543210"
                   value={identifier}
                   onChange={(e) => {
                     setIdentifier(e.target.value);
-                    if (error) setError('');
+                    if (fieldError) setFieldError('');
+                    if (serverError) setServerError('');
                   }}
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none"
+                  className={`w-full h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${
+                    fieldError
+                      ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10'
+                      : 'border-[#E2E8F0] focus:border-[#2563EB] focus:ring-blue-500/10'
+                  }`}
                 />
               </div>
+              {fieldError && (
+                <p className="text-[11px] text-rose-600 mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  {fieldError}
+                </p>
+              )}
             </div>
 
             <button
               type="submit"
-              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              disabled={loading}
+              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
             >
-              <span>Continue to Demo Reset</span>
-              <ArrowRight className="w-4 h-4" />
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Sending Reset Instructions...</span>
+                </>
+              ) : (
+                <>
+                  <span>Send Reset Instructions</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
-          </form>
-        )}
 
-        {step === 2 && (
-          <form onSubmit={handleReset} noValidate className="space-y-3.5">
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-800">
-              <span className="font-semibold">Demo Reset Ready:</span> No real SMS/email was sent for{' '}
-              <span className="font-mono font-semibold">{identifier}</span>. Set a new demo password below.
-            </div>
-
-            <div>
-              <label
-                htmlFor="forgot-new-password"
-                className="block text-xs sm:text-sm font-medium text-[#0F172A] mb-1"
+            <p className="text-center text-xs sm:text-sm text-[#64748B] pt-2 border-t border-[#E2E8F0]">
+              Remembered your password?{' '}
+              <Link
+                to="/login"
+                className="font-semibold text-[#2563EB] hover:text-[#7C3AED] transition-colors"
               >
-                New Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="forgot-new-password"
-                  type="password"
-                  placeholder="Minimum 6 characters"
-                  value={newPassword}
-                  onChange={(e) => {
-                    setNewPassword(e.target.value);
-                    if (error) setError('');
-                  }}
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="forgot-confirm-password"
-                className="block text-xs sm:text-sm font-medium text-[#0F172A] mb-1"
-              >
-                Confirm Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="forgot-confirm-password"
-                  type="password"
-                  placeholder="Re-enter password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (error) setError('');
-                  }}
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Update Password</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+                Back to Sign In
+              </Link>
+            </p>
           </form>
-        )}
-
-        {step === 3 && (
+        ) : (
           <div className="text-center space-y-4 py-2">
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-6 h-6" />
             </div>
-            <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
-              Your simulated demo password reset for <span className="font-semibold text-[#0F172A]">{identifier}</span> is complete. You can return to Sign In with your active account credentials.
-            </p>
-            <Link
-              to="/login"
-              className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
+            <div
+              role="status"
+              className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs sm:text-sm text-emerald-800"
             >
-              <span>Back to Sign In</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+              {successMessage}
+            </div>
+            <p className="text-xs text-[#64748B] leading-relaxed">
+              Verified account: <span className="font-semibold text-[#0F172A]">{identifier}</span>
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Link
+                to="/login"
+                className="flex-1 h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
+              >
+                <span>Back to Sign In</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setSuccessMessage('');
+                  setIdentifier('');
+                }}
+                className="h-11 px-4 rounded-xl font-semibold text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] transition-colors cursor-pointer"
+              >
+                Try Another
+              </button>
+            </div>
           </div>
         )}
       </div>

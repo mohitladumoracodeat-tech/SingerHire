@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   ArrowRight,
   AudioLines,
   Headphones,
@@ -281,7 +280,11 @@ export default function AuthSplitLayout({
       <aside className="relative z-10 w-full lg:w-1/2 flex flex-col justify-between px-4 pt-4 pb-2 sm:px-6 sm:pt-5 sm:pb-3 lg:p-8 xl:p-11 shrink-0">
         {/* Brand Header */}
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <Link
+            to="/"
+            aria-label="Go to SingerHire home page"
+            className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
+          >
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#7C3AED] flex items-center justify-center shadow-lg shadow-[#2563EB]/30">
               <Mic className="w-5 h-5 text-white" />
             </div>
@@ -293,7 +296,7 @@ export default function AuthSplitLayout({
                 Enter the World of Music
               </span>
             </div>
-          </div>
+          </Link>
 
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#111426] border border-[#A78BFA]/25 font-mono text-[11px] text-[#E0E1F5]">
             <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
@@ -452,20 +455,8 @@ export default function AuthSplitLayout({
           className="fixed inset-0 z-50 flex items-start sm:items-center justify-center py-6 px-3 sm:p-4 bg-[#080B18]/70 backdrop-blur-md overflow-y-auto"
         >
           <div className="relative w-full max-w-2xl my-auto bg-white text-[#080B18] border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-8 animate-modal-enter">
-            <div className="flex items-center justify-between mb-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleModalOpen(false);
-                  if (activeTab === 'login') setSelectedRoleCard(null);
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#080B18] px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Back to Login
-              </button>
-
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-semibold text-[#434655]">
+            <div className="relative flex items-center justify-between mb-4">
+              <span className="hidden sm:inline-flex absolute left-1/2 -translate-x-1/2 items-center gap-1.5 px-3 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-semibold text-[#434655]">
                 <AudioLines className="w-3.5 h-3.5 text-[#7C3AED]" />
                 Choose Your Stage Role
               </span>

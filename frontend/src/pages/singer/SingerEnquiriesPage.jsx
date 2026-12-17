@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Badge,
   Button,
@@ -10,24 +10,23 @@ import {
   StatusTimeline,
   Toast,
 } from '../../components/common';
-import { useAuth } from '../../context/AuthContext';
 import {
-  getSingerRequests,
-  resolveSingerProfileId,
-  updateRequestBySinger,
-} from '../../utils/hiringRequests';
+  fetchSingerEnquiriesApi,
+  updateEnquiryBySingerApi,
+} from '../../services/hiringRequestApi';
 
 const TABS = ['All', 'Pending', 'Accepted', 'Rejected', 'Completed'];
 
 export default function SingerEnquiriesPage() {
-  const { user } = useAuth();
-  const profileId = resolveSingerProfileId(user);
-  const [requests, setRequests] = useState(() => getSingerRequests(profileId));
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('All');
   const [selected, setSelected] = useState(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [internalNote, setInternalNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState(null);
 
   const filtered =
@@ -35,13 +34,39 @@ export default function SingerEnquiriesPage() {
       ? requests
       : requests.filter((r) => r.status === activeTab);
 
-  const refresh = () => setRequests(getSingerRequests(profileId));
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    const res = await fetchSingerEnquiriesApi();
+    if (!res.ok) {
+      setError(res.error || 'Failed to load enquiries.');
+    } else {
+      setRequests(res.requests);
+      setError('');
+    }
+    setLoading(false);
+  }, []);
 
-  const handleAccept = (req) => {
-    const updated = updateRequestBySinger(profileId, req.id, {
-      status: 'Accepted',
-    });
-    setSelected(updated);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refresh();
+  }, [refresh]);
+
+  const handleAccept = async (req) => {
+    if (submitting) return;
+    setSubmitting(true);
+    const res = await updateEnquiryBySingerApi(req.id, { status: 'Accepted' });
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Action Failed',
+        message: res.error || 'Unable to accept booking request.',
+      });
+      return;
+    }
+
+    setSelected(res.request);
     refresh();
     setToast({
       type: 'success',
@@ -50,8 +75,9 @@ export default function SingerEnquiriesPage() {
     });
   };
 
-  const handleReject = (e) => {
+  const handleReject = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!rejectReason.trim()) {
       setToast({
         type: 'error',
@@ -60,11 +86,23 @@ export default function SingerEnquiriesPage() {
       });
       return;
     }
-    const updated = updateRequestBySinger(profileId, selected.id, {
+    setSubmitting(true);
+    const res = await updateEnquiryBySingerApi(selected.id, {
       status: 'Rejected',
       rejectionReason: rejectReason.trim(),
     });
-    setSelected(updated);
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Action Failed',
+        message: res.error || 'Unable to reject booking request.',
+      });
+      return;
+    }
+
+    setSelected(res.request);
     setRejectOpen(false);
     setRejectReason('');
     refresh();
@@ -75,12 +113,24 @@ export default function SingerEnquiriesPage() {
     });
   };
 
-  const handleSaveNote = () => {
-    if (!selected) return;
-    const updated = updateRequestBySinger(profileId, selected.id, {
+  const handleSaveNote = async () => {
+    if (!selected || submitting) return;
+    setSubmitting(true);
+    const res = await updateEnquiryBySingerApi(selected.id, {
       singerNote: internalNote,
     });
-    setSelected(updated);
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: res.error || 'Unable to save internal note.',
+      });
+      return;
+    }
+
+    setSelected(res.request);
     refresh();
     setToast({
       type: 'success',
@@ -105,6 +155,15 @@ export default function SingerEnquiriesPage() {
         />
       )}
 
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error}
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {TABS.map((tab) => (
           <button
@@ -122,7 +181,13 @@ export default function SingerEnquiriesPage() {
         ))}
       </div>
 
-      {filtered.length === 0 ? (
+      {loading ? (
+        <Card>
+          <p className="py-6 text-center text-sm text-text-muted">
+            Loading booking enquiries...
+          </p>
+        </Card>
+      ) : filtered.length === 0 ? (
         <EmptyState
           title={`No ${activeTab === 'All' ? '' : activeTab.toLowerCase()} enquiries`}
           description="Client hiring requests matching this filter will appear here."

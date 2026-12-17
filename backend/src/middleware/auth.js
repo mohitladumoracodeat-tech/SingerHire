@@ -104,12 +104,34 @@ export function createAuthMiddleware(dbPoolGetter = getPool) {
     };
   }
 
+  function authorizeApprovedSinger(req, _res, next) {
+    if (!req.auth?.user) {
+      return next(new AppError('Authentication required.', 401));
+    }
+    if (req.auth.user.role !== 'singer') {
+      return next(
+        new AppError('You do not have permission to access this resource.', 403)
+      );
+    }
+    if (req.auth.user.status !== 'Approved') {
+      return next(
+        new AppError('Singer account approval is required for this resource.', 403)
+      );
+    }
+    return next();
+  }
+
   return {
     authenticateJwt,
     requireActiveAccount,
     authorizeRoles,
+    authorizeApprovedSinger,
   };
 }
 
-export const { authenticateJwt, requireActiveAccount, authorizeRoles } =
-  createAuthMiddleware();
+export const {
+  authenticateJwt,
+  requireActiveAccount,
+  authorizeRoles,
+  authorizeApprovedSinger,
+} = createAuthMiddleware();

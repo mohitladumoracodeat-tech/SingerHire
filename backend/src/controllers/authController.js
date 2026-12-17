@@ -1,6 +1,7 @@
 import { createAuthService } from '../services/authService.js';
 import { AppError } from '../utils/errors.js';
 import {
+  validateForgotPassword,
   validateLogin,
   validateSingerRegistration,
   validateUserRegistration,
@@ -65,11 +66,25 @@ export function createAuthController(service = createAuthService()) {
     }
   }
 
+  async function forgotPassword(req, res, next) {
+    try {
+      const parsed = validateForgotPassword(req.body);
+      if (!parsed.ok) {
+        return next(new AppError(parsed.error, 400));
+      }
+      const result = await service.requestPasswordReset(parsed.data);
+      return res.status(200).json({ ok: true, ...result });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   return {
     registerUser,
     registerSinger,
     login,
     me,
     logout,
+    forgotPassword,
   };
 }

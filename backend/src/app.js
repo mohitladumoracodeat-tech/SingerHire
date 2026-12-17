@@ -5,6 +5,7 @@ import { checkDbHealth, getPool } from './config/db.js';
 import { getConfig } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createHiringRequestRouter } from './routes/hiringRequestRoutes.js';
 
 export function createApp(options = {}) {
   const dbPoolGetter = options.dbPoolGetter || getPool;
@@ -32,6 +33,7 @@ export function createApp(options = {}) {
   });
   
   app.use('/api/v1/auth', createAuthRouter(dbPoolGetter));
+  app.use('/api/v1/hiring-requests', createHiringRequestRouter(dbPoolGetter));
 
   if (typeof options.registerRoutes === 'function') {
     options.registerRoutes(app);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Badge,
   Button,
@@ -14,14 +14,16 @@ import {
   Toast,
 } from '../../components/common';
 import {
-  getAllRequestsForAdmin,
-  updateRequestByAdmin,
-} from '../../utils/adminData';
+  fetchAdminHiringRequestsApi,
+  updateAdminHiringRequestStatusApi,
+} from '../../services/hiringRequestApi';
 
 const PER_PAGE = 10;
 
 export default function AdminRequestsPage() {
-  const [requests, setRequests] = useState(getAllRequestsForAdmin);
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -29,7 +31,27 @@ export default function AdminRequestsPage() {
   const [statusModal, setStatusModal] = useState(false);
   const [nextStatus, setNextStatus] = useState('Completed');
   const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const res = await fetchAdminHiringRequestsApi();
+      if (!active) return;
+      if (!res.ok) {
+        setError(res.error || 'Failed to load hiring requests.');
+      } else {
+        setRequests(res.requests);
+        setError('');
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -47,8 +69,9 @@ export default function AdminRequestsPage() {
     });
   }, [requests, query, statusFilter]);
 
-  const handleUpdateStatus = (e) => {
+  const handleUpdateStatus = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!reason.trim()) {
       setToast({
         type: 'error',
@@ -57,9 +80,27 @@ export default function AdminRequestsPage() {
       });
       return;
     }
-    const updatedList = updateRequestByAdmin(selected.id, nextStatus, reason.trim());
-    setRequests(updatedList);
-    setSelected(updatedList.find((r) => r.id === selected.id) || null);
+    setSubmitting(true);
+    const res = await updateAdminHiringRequestStatusApi(
+      selected.id,
+      nextStatus,
+      reason.trim()
+    );
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: res.error || 'Unable to update request status.',
+      });
+      return;
+    }
+
+    setRequests((prev) =>
+      prev.map((r) => (r.id === res.request.id ? res.request : r))
+    );
+    setSelected(res.request);
     setStatusModal(false);
     setReason('');
     setToast({
@@ -106,6 +147,21 @@ export default function AdminRequestsPage() {
           message={toast.message}
           onClose={() => setToast(null)}
         />
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
+          Loading hiring requests...
+        </div>
       )}
 
       <div className="flex flex-col sm:flex-row gap-3">

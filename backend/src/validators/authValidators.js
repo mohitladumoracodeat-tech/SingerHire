@@ -101,3 +101,28 @@ export function validateLogin(body) {
 
   return { ok: true, data: { identifier, password } };
 }
+
+export function validateForgotPassword(body) {
+  const rawIdentifier = String(body?.identifier || '').trim();
+  if (!rawIdentifier) {
+    return { ok: false, error: 'Email or mobile number is required.' };
+  }
+
+  const isEmail = rawIdentifier.includes('@');
+  if (isEmail) {
+    const email = normalizeEmail(rawIdentifier);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    return { ok: true, data: { isEmail: true, identifier: email } };
+  }
+
+  const mobile = normalizeMobile(rawIdentifier);
+  if (!/^\d{10}$/.test(mobile) || /[a-zA-Z]/.test(rawIdentifier)) {
+    return {
+      ok: false,
+      error: 'Please enter a valid email address or 10-digit mobile number.',
+    };
+  }
+  return { ok: true, data: { isEmail: false, identifier: mobile } };
+}
