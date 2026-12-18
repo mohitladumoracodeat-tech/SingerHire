@@ -1,6 +1,7 @@
 import { getConfig } from '../config/env.js';
 
 export const SESSION_COOKIE_NAME = 'singerhire_session';
+export const LOCKOUT_COOKIE_NAME = 'singerhire_lockout';
 
 export function parseCookies(cookieHeader = '') {
   const cookies = {};
@@ -34,4 +35,15 @@ export function getSessionCookieOptions(rememberMe = true) {
     base.maxAge = 7 * 24 * 60 * 60 * 1000;
   }
   return base;
+}
+
+export function getLockoutCookieOptions(maxAgeMs = 5 * 60 * 60 * 1000) {
+  const { nodeEnv } = getConfig();
+  return {
+    httpOnly: true,
+    secure: nodeEnv === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: Math.max(1000, maxAgeMs),
+  };
 }

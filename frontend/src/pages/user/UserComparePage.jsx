@@ -109,11 +109,17 @@ export default function UserComparePage() {
                   <th key={singer.id} className="p-5 border-l border-border align-top">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={singer.avatar}
-                          alt={singer.name}
-                          className="w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-100"
-                        />
+                        {singer.avatar || singer.image ? (
+                          <img
+                            src={singer.avatar || singer.image}
+                            alt={singer.name}
+                            className="w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-100"
+                          />
+                        ) : (
+                          <div className="flex w-12 h-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 text-sm font-bold text-primary shrink-0">
+                            {(singer.name || 'S').slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <p className="font-display text-base font-bold text-text-main truncate">
                             {singer.name}

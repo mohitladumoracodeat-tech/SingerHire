@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -25,12 +25,31 @@ export default function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [serverError, setServerError] = useState('');
-  const [infoMessage, setInfoMessage] = useState('');
+  const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [remainingAttempts, setRemainingAttempts] = useState(5);
+  const [otpInvalidated, setOtpInvalidated] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (step !== 2 || otpSecondsLeft <= 0) return;
+    const t = setInterval(() => {
+      setOtpSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [step, otpSecondsLeft]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [resendCooldown]);
 
   const handleRequestOtp = async (e) => {
     e.preventDefault();
-    if (loading) return;
+    if (loading || resendCooldown > 0) return;
     setFieldError('');
     setServerError('');
 
@@ -48,20 +67,24 @@ export default function ForgotPasswordPage() {
     setLoading(false);
 
     if (!res.ok) {
+      if (typeof res.data?.remainingSeconds === 'number' && res.data.remainingSeconds > 0) {
+        setResendCooldown(res.data.remainingSeconds);
+      }
       setServerError(res.error || 'Unable to send verification code.');
       return;
     }
 
     setEmail(trimmed);
-    setInfoMessage(
-      res.data?.message ||
-        'If an active account exists for that email, a verification code has been sent.'
-    );
+    setOtp('');
+    setOtpSecondsLeft(300);
+    setResendCooldown(60);
+    setRemainingAttempts(5);
+    setOtpInvalidated(false);
     setStep(2);
   };
 
   const handleResendOtp = async () => {
-    if (loading) return;
+    if (loading || resendCooldown > 0) return;
     setServerError('');
     setLoading(true);
     const res = await apiRequest('/auth/forgot-password/request-otp', {
@@ -70,15 +93,22 @@ export default function ForgotPasswordPage() {
     });
     setLoading(false);
     if (!res.ok) {
+      if (typeof res.data?.remainingSeconds === 'number' && res.data.remainingSeconds > 0) {
+        setResendCooldown(res.data.remainingSeconds);
+      }
       setServerError(res.error || 'Unable to resend verification code.');
       return;
     }
-    setInfoMessage(res.data?.message || 'A new verification code has been sent.');
+    setOtp('');
+    setOtpSecondsLeft(300);
+    setResendCooldown(60);
+    setRemainingAttempts(5);
+    setOtpInvalidated(false);
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (loading) return;
+    if (loading || otpInvalidated || otpSecondsLeft <= 0) return;
     setFieldError('');
     setServerError('');
 
@@ -96,6 +126,15 @@ export default function ForgotPasswordPage() {
     setLoading(false);
 
     if (!res.ok || !res.data?.resetToken) {
+      if (typeof res.data?.remainingAttempts === 'number') {
+        setRemainingAttempts(res.data.remainingAttempts);
+      }
+      if (res.data?.code === 'OTP_INVALIDATED' || res.data?.remainingAttempts === 0) {
+        setOtpInvalidated(true);
+      }
+      if (res.data?.code === 'OTP_EXPIRED') {
+        setOtpSecondsLeft(0);
+      }
       setServerError(res.error || 'Verification code is invalid or expired.');
       return;
     }
@@ -228,7 +267,7 @@ export default function ForgotPasswordPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || resendCooldown > 0}
               className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
             >
               {loading ? (
@@ -236,6 +275,8 @@ export default function ForgotPasswordPage() {
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Sending Verification Code...</span>
                 </>
+              ) : resendCooldown > 0 ? (
+                <span>Please wait {resendCooldown}s</span>
               ) : (
                 <>
                   <span>Send OTP</span>
@@ -248,14 +289,23 @@ export default function ForgotPasswordPage() {
 
         {step === 2 && (
           <form onSubmit={handleVerifyOtp} noValidate className="space-y-4">
-            {infoMessage && (
-              <div
-                role="status"
-                className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-800"
-              >
-                {infoMessage}
+            <div
+              role="status"
+              className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-800 space-y-1"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium">
+                <span>
+                  {otpSecondsLeft > 0
+                    ? `OTP expires in 5 minutes (${String(Math.floor(otpSecondsLeft / 60)).padStart(2, '0')}:${String(otpSecondsLeft % 60).padStart(2, '0')})`
+                    : 'OTP expired. Please request a new OTP.'}
+                </span>
+                <span className={remainingAttempts <= 1 ? 'text-rose-700 font-semibold' : ''}>
+                  {otpInvalidated
+                    ? 'OTP invalidated. Request a new OTP.'
+                    : `${remainingAttempts} ${remainingAttempts === 1 ? 'attempt' : 'attempts'} remaining`}
+                </span>
               </div>
-            )}
+            </div>
 
             <div>
               <label
@@ -291,7 +341,7 @@ export default function ForgotPasswordPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || otpInvalidated || otpSecondsLeft <= 0}
               className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
             >
               {loading ? (
@@ -317,11 +367,11 @@ export default function ForgotPasswordPage() {
               </button>
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || resendCooldown > 0}
                 onClick={handleResendOtp}
-                className="font-semibold text-[#2563EB] hover:text-[#7C3AED] cursor-pointer"
+                className="font-semibold text-[#2563EB] hover:text-[#7C3AED] disabled:opacity-50 cursor-pointer"
               >
-                Resend OTP
+                {resendCooldown > 0 ? `Resend OTP (${resendCooldown}s)` : 'Resend OTP'}
               </button>
             </div>
           </form>
@@ -385,7 +435,7 @@ export default function ForgotPasswordPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || otpInvalidated || otpSecondsLeft <= 0}
               className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
             >
               {loading ? (

@@ -1,6 +1,9 @@
 import { createAuthService } from '../services/authService.js';
 import {
+  getLockoutCookieOptions,
   getSessionCookieOptions,
+  LOCKOUT_COOKIE_NAME,
+  parseCookies,
   SESSION_COOKIE_NAME,
 } from '../utils/cookies.js';
 import { AppError } from '../utils/errors.js';
@@ -54,7 +57,48 @@ export function createAuthController(service = createAuthService()) {
         result.token,
         getSessionCookieOptions(rememberMe)
       );
+      const clearLockOpts = getLockoutCookieOptions();
+      delete clearLockOpts.maxAge;
+      res.clearCookie(LOCKOUT_COOKIE_NAME, clearLockOpts);
       return res.status(200).json({ ok: true, user: result.user });
+    } catch (err) {
+      if (err.statusCode === 423 && err.details?.code === 'ACCOUNT_LOCKED') {
+        const lockUserId = err.details._lockUserId;
+        const remainingMs = (err.details.remainingSeconds || 18000) * 1000;
+        const { _lockUserId: _ignored, ...publicDetails } = err.details;
+        err.details = publicDetails;
+        if (lockUserId) {
+          res.cookie(
+            LOCKOUT_COOKIE_NAME,
+            JSON.stringify({ userId: lockUserId }),
+            getLockoutCookieOptions(remainingMs)
+          );
+        }
+      }
+      return next(err);
+    }
+  }
+
+  async function lockStatus(req, res, next) {
+    try {
+      const cookies = parseCookies(req.headers.cookie || '');
+      const raw = cookies[LOCKOUT_COOKIE_NAME];
+      if (!raw) {
+        return res.status(200).json({ ok: true, locked: false });
+      }
+      let parsed = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = null;
+      }
+      const status = await service.getLockStatus(parsed?.userId);
+      if (!status.locked) {
+        const clearLockOpts = getLockoutCookieOptions();
+        delete clearLockOpts.maxAge;
+        res.clearCookie(LOCKOUT_COOKIE_NAME, clearLockOpts);
+      }
+      return res.status(200).json({ ok: true, ...status });
     } catch (err) {
       return next(err);
     }
@@ -134,6 +178,14 @@ export function createAuthController(service = createAuthService()) {
     }
   }
 
+  async function session(req, res) {
+    return res.status(200).json({
+      ok: true,
+      authenticated: true,
+      user: req.auth.user,
+    });
+  }
+
   async function changePassword(req, res, next) {
     try {
       const result = await service.changePassword(
@@ -151,7 +203,9 @@ export function createAuthController(service = createAuthService()) {
     registerUser,
     registerSinger,
     login,
+    lockStatus,
     me,
+    session,
     logout,
     forgotPassword,
     requestOtp,

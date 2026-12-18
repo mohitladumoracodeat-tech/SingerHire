@@ -59,9 +59,11 @@ import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminSingersPage from './pages/admin/AdminSingersPage';
 import AdminApprovalsPage from './pages/admin/AdminApprovalsPage';
 import AdminRequestsPage from './pages/admin/AdminRequestsPage';
+import AdminPaymentsPage from './pages/admin/AdminPaymentsPage';
 import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
 import AdminReviewsPage from './pages/admin/AdminReviewsPage';
 import AdminCmsPage from './pages/admin/AdminCmsPage';
+import AdminSupportPage from './pages/admin/AdminSupportPage';
 import AdminReportsPage from './pages/admin/AdminReportsPage';
 import AdminSettingsPage from './pages/admin/AdminSettingsPage';
 import AdminProfilePage from './pages/admin/AdminProfilePage';
@@ -153,9 +155,11 @@ const router = createBrowserRouter(
           <Route path="singers" element={<AdminSingersPage />} />
           <Route path="approvals" element={<AdminApprovalsPage />} />
           <Route path="requests" element={<AdminRequestsPage />} />
+          <Route path="payments" element={<AdminPaymentsPage />} />
           <Route path="categories" element={<AdminCategoriesPage />} />
           <Route path="reviews" element={<AdminReviewsPage />} />
           <Route path="cms" element={<AdminCmsPage />} />
+          <Route path="support" element={<AdminSupportPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="profile" element={<AdminProfilePage />} />

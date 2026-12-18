@@ -4,6 +4,8 @@ import {
   Badge,
   DataTable,
   PageHeader,
+  PaymentStatusBadge,
+  formatPaymentMethod,
 } from '../../components/common';
 import { fetchMyHiringRequestsApi } from '../../services/hiringRequestApi';
 
@@ -64,6 +66,24 @@ export default function UserRequestsPage() {
       key: 'status',
       label: 'Status',
       render: (val) => <Badge status={val} />,
+    },
+    {
+      key: 'payment',
+      label: 'Payment',
+      render: (payment) =>
+        payment ? (
+          <div className="flex flex-col gap-1">
+            <PaymentStatusBadge payment={payment} />
+            <span className="text-[11px] text-text-muted">
+              {formatPaymentMethod(payment.paymentMethod)}
+              {Number(payment.amount) > 0
+                ? ` • ₹${Number(payment.amount).toLocaleString('en-IN')}`
+                : ''}
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs text-text-muted">—</span>
+        ),
     },
     {
       key: 'id',

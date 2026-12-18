@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -11,6 +11,11 @@ import {
 } from 'lucide-react';
 import { Avatar, Badge } from '../common';
 import { useAuth } from '../../context/AuthContext';
+import {
+  fetchNotificationsApi,
+  markAllNotificationsReadApi,
+  markNotificationReadApi,
+} from '../../services/platformApi';
 
 export function DashboardShell({
   roleLabel = 'Dashboard',
@@ -25,9 +30,47 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
   const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+
+  const loadNotifications = useCallback(async () => {
+    if (!user?.id) return;
+    const res = await fetchNotificationsApi();
+    if (res.ok && res.data?.notifications) {
+      setNotifications(res.data.notifications);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadNotifications();
+  }, [loadNotifications]);
+
+  const unreadCount = notifications.filter((n) => !n.is_read && !n.isRead).length;
+
+  const handleMarkRead = async (notif) => {
+    if (!notif.is_read && !notif.isRead) {
+      await markNotificationReadApi(notif.id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notif.id ? { ...n, is_read: 1, isRead: true } : n))
+      );
+    }
+    if (notif.link) {
+      setNotifOpen(false);
+      navigate(notif.link);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    const res = await markAllNotificationsReadApi();
+    if (res.ok) {
+      setNotifications((prev) =>
+        prev.map((n) => ({ ...n, is_read: 1, isRead: true }))
+      );
+    }
+  };
 
   const displayName = user?.name || userName;
 
@@ -217,24 +260,69 @@ export function DashboardShell({
               <button
                 type="button"
                 onClick={() => {
-                  setNotifOpen((prev) => !prev);
+                  const next = !notifOpen;
+                  setNotifOpen(next);
                   setProfileOpen(false);
+                  if (next) loadNotifications();
                 }}
                 aria-label="Notifications"
                 className="relative rounded-xl p-2 text-text-muted hover:bg-slate-100 hover:text-text-main cursor-pointer"
               >
                 <Bell className="h-5 w-5" />
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
+                {unreadCount > 0 && (
+                  <span
+                    data-testid="notif-unread-badge"
+                    className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                  >
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-border bg-surface shadow-lg p-3 z-40">
-                  <p className="text-xs font-semibold text-text-main px-2 py-1">
-                    Notifications
-                  </p>
-                  <div className="mt-1 space-y-1 text-xs text-text-muted">
-                    <div className="rounded-xl p-2 hover:bg-elevated transition-colors">
-                      Welcome to SingerHire! Your workspace is ready.
-                    </div>
+                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-surface shadow-lg p-3 z-40">
+                  <div className="flex items-center justify-between px-2 py-1">
+                    <p className="text-xs font-semibold text-text-main">
+                      Notifications ({unreadCount} unread)
+                    </p>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="mt-1 max-h-64 overflow-y-auto space-y-1 text-xs">
+                    {notifications.length === 0 ? (
+                      <p className="p-3 text-center text-text-muted">
+                        No notifications yet.
+                      </p>
+                    ) : (
+                      notifications.map((n) => {
+                        const isRead = Boolean(n.is_read || n.isRead);
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleMarkRead(n)}
+                            className={`w-full text-left rounded-xl p-2.5 transition-colors cursor-pointer ${
+                              isRead
+                                ? 'text-text-muted hover:bg-elevated'
+                                : 'bg-primary-container/40 text-text-main font-medium hover:bg-primary-container/70'
+                            }`}
+                          >
+                            <p className="text-xs font-semibold text-text-main truncate">
+                              {n.title}
+                            </p>
+                            <p className="text-[11px] text-text-muted mt-0.5 line-clamp-2">
+                              {n.message}
+                            </p>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               )}

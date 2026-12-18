@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS users (
   role ENUM('user', 'singer', 'admin') NOT NULL DEFAULT 'user',
   city VARCHAR(100) NOT NULL,
   account_status ENUM('Active', 'Inactive', 'Suspended') NOT NULL DEFAULT 'Active',
+  failed_login_attempts INT NOT NULL DEFAULT 0,
+  locked_until DATETIME NULL,
+  password_changed_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_email (email),
@@ -245,4 +248,31 @@ CREATE TABLE IF NOT EXISTS hiring_requests (
   INDEX idx_hr_event_date (event_date),
   CONSTRAINT fk_hr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_hr_singer_user FOREIGN KEY (singer_user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  booking_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  singer_user_id BIGINT UNSIGNED NULL,
+  amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  payment_method ENUM('offline', 'online_demo') NOT NULL DEFAULT 'offline',
+  payment_status ENUM('pending', 'paid', 'failed', 'cancelled') NOT NULL DEFAULT 'pending',
+  payment_provider VARCHAR(40) NULL,
+  transaction_reference VARCHAR(80) NULL,
+  is_test TINYINT(1) NOT NULL DEFAULT 0,
+  confirmed_by BIGINT UNSIGNED NULL,
+  audit_log JSON NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  paid_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_payment_booking (booking_id),
+  UNIQUE KEY uq_payment_tx_ref (transaction_reference),
+  INDEX idx_pay_user (user_id, payment_status),
+  INDEX idx_pay_singer (singer_user_id, payment_status),
+  INDEX idx_pay_status (payment_status, payment_method),
+  CONSTRAINT fk_pay_booking FOREIGN KEY (booking_id) REFERENCES hiring_requests(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pay_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pay_singer FOREIGN KEY (singer_user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

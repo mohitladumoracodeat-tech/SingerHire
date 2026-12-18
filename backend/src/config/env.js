@@ -48,5 +48,7 @@ export function getConfig() {
       expiresIn: process.env.JWT_EXPIRES_IN || '7d',
     },
     bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 12),
+    allowDemoPayments:
+      nodeEnv !== 'production' || process.env.ALLOW_DEMO_PAYMENTS === 'true',
   };
 }

@@ -8,6 +8,7 @@ import {
   Modal,
   PageHeader,
   Pagination,
+  PaymentStatusBadge,
   SearchInput,
   Select,
   StatusTimeline,
@@ -121,6 +122,16 @@ export default function AdminRequestsPage() {
       key: 'status',
       label: 'Status',
       render: (val) => <Badge status={val} />,
+    },
+    {
+      key: 'payment',
+      label: 'Payment',
+      render: (payment) =>
+        payment ? (
+          <PaymentStatusBadge payment={payment} />
+        ) : (
+          <span className="text-xs text-text-muted">—</span>
+        ),
     },
     {
       key: 'id',

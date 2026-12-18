@@ -1,19 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   Disc3,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Mail,
+  X,
+  XCircle,
 } from 'lucide-react';
 import AuthSplitLayout, { SoundWaveDivider } from '../../components/auth/AuthSplitLayout';
 import { useAuth } from '../../context/AuthContext';
+import { apiRequest } from '../../services/apiClient';
 import { getDashboardPathByRole } from '../../utils/auth';
+
+function formatCountdown(totalSeconds) {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const secs = String(s % 60).padStart(2, '0');
+  return `${hrs}:${mins}:${secs}`;
+}
 
 export default function LoginPage() {
   const [identifier, setIdentifier] = useState('');
@@ -22,7 +34,44 @@ export default function LoginPage() {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginErrors, setLoginErrors] = useState({});
   const [serverError, setServerError] = useState('');
+  const [approvalPopup, setApprovalPopup] = useState(null); // null | 'pending' | 'rejected'
+  const [lockedUntilMs, setLockedUntilMs] = useState(0);
+  const [lockSeconds, setLockSeconds] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await apiRequest('/auth/lock-status', { method: 'GET' });
+      if (!active || !res.ok || !res.data?.locked || !res.data?.lockedUntil) return;
+      const ms = new Date(res.data.lockedUntil).getTime();
+      if (ms > Date.now()) {
+        setLockedUntilMs(ms);
+        setLockSeconds(Math.max(1, Math.ceil((ms - Date.now()) / 1000)));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!lockedUntilMs) return;
+    const tick = () => {
+      const rem = Math.ceil((lockedUntilMs - Date.now()) / 1000);
+      if (rem <= 0) {
+        setLockedUntilMs(0);
+        setLockSeconds(0);
+      } else {
+        setLockSeconds(rem);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [lockedUntilMs]);
+
+  const isLocked = lockSeconds > 0;
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,7 +102,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (loading) return;
+    if (loading || isLocked) return;
 
     setServerError('');
     const errors = {};
@@ -81,6 +130,25 @@ export default function LoginPage() {
     setLoading(false);
 
     if (!res.ok) {
+      if (res.code === 'ACCOUNT_LOCKED' && res.lockedUntil) {
+        const ms = new Date(res.lockedUntil).getTime();
+        if (ms > Date.now()) {
+          setLockedUntilMs(ms);
+          setLockSeconds(Math.max(1, Math.ceil((ms - Date.now()) / 1000)));
+        }
+        setServerError('');
+        return;
+      }
+      if (res.code === 'SINGER_PENDING_APPROVAL') {
+        setServerError('');
+        setApprovalPopup('pending');
+        return;
+      }
+      if (res.code === 'SINGER_REJECTED') {
+        setServerError('');
+        setApprovalPopup('rejected');
+        return;
+      }
       setServerError(res.error || 'Login failed.');
       return;
     }
@@ -91,7 +159,8 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthSplitLayout activeTab="login">
+    <>
+      <AuthSplitLayout activeTab="login">
       {({ openRoleModal }) => (
         <div className="animate-step-enter">
           <div className="text-center mb-4">
@@ -120,7 +189,23 @@ export default function LoginPage() {
             </div>
           )}
 
-          {serverError && (
+          {isLocked && (
+            <div
+              role="alert"
+              data-testid="account-lockout-banner"
+              className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm text-rose-700 flex items-start gap-2"
+            >
+              <Lock className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+              <span>
+                Account locked. Try again in{' '}
+                <strong className="font-mono tabular-nums">
+                  {formatCountdown(lockSeconds)}
+                </strong>
+              </span>
+            </div>
+          )}
+
+          {serverError && !isLocked && (
             <div
               role="alert"
               className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm text-rose-700 flex items-start gap-2"
@@ -242,7 +327,7 @@ export default function LoginPage() {
             {/* Primary CTA */}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || isLocked}
               className="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:from-[#1D4ED8] hover:to-[#6D28D9] shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
             >
               {loading ? (
@@ -273,5 +358,82 @@ export default function LoginPage() {
         </div>
       )}
     </AuthSplitLayout>
+
+      {approvalPopup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="singer-approval-popup-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+        >
+          <div className="relative w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-7 shadow-2xl text-center space-y-4">
+            <button
+              type="button"
+              onClick={() => setApprovalPopup(null)}
+              aria-label="Close popup"
+              className="absolute right-4 top-4 rounded-lg p-1.5 text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A] transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div
+              className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+                approvalPopup === 'rejected'
+                  ? 'bg-rose-50 text-[#DC2626]'
+                  : 'bg-amber-50 text-[#D97706]'
+              }`}
+            >
+              {approvalPopup === 'rejected' ? (
+                <XCircle className="h-7 w-7" />
+              ) : (
+                <Clock className="h-7 w-7" />
+              )}
+            </div>
+
+            <h3
+              id="singer-approval-popup-title"
+              className="font-display text-xl font-bold text-[#0F172A]"
+            >
+              {approvalPopup === 'rejected' ? 'Profile Rejected' : 'Profile Under Review'}
+            </h3>
+
+            <p className="text-sm text-[#475569] leading-relaxed">
+              {approvalPopup === 'rejected'
+                ? 'Unfortunately, your singer profile application has been rejected by the admin. Please contact support for more information.'
+                : 'Your singer profile is currently pending admin approval. You will be able to access your singer dashboard once your profile is approved.'}
+            </p>
+
+            {approvalPopup === 'rejected' ? (
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setApprovalPopup(null)}
+                  className="h-10 px-5 rounded-xl border border-[#E2E8F0] bg-white text-sm font-semibold text-[#334155] hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+                <Link
+                  to="/contact"
+                  onClick={() => setApprovalPopup(null)}
+                  className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-sm font-semibold text-white hover:opacity-95 transition-opacity inline-flex items-center justify-center"
+                >
+                  Contact Support
+                </Link>
+              </div>
+            ) : (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setApprovalPopup(null)}
+                  className="w-full sm:w-auto min-w-[140px] h-10 px-6 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-sm font-semibold text-white hover:opacity-95 transition-opacity cursor-pointer"
+                >
+                  OK
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

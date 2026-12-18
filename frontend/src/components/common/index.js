@@ -20,6 +20,12 @@ export {
 export { Modal } from './Modal';
 export { PageHeader } from './PageHeader';
 export { Pagination } from './Pagination';
+export {
+  PaymentStatusBadge,
+  formatPaymentMethod,
+  getPaymentStatusLabel,
+} from './PaymentStatusBadge';
+export { DemoQrPaymentModal } from './DemoQrPaymentModal';
 export { SearchInput } from './SearchInput';
 export { SectionHeader } from './SectionHeader';
 export { Select } from './Select';

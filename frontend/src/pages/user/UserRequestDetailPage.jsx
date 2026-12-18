@@ -5,12 +5,15 @@ import {
   Badge,
   Button,
   Card,
+  DemoQrPaymentModal,
   EmptyState,
   Input,
   Modal,
   PageHeader,
+  PaymentStatusBadge,
   StatusTimeline,
   Toast,
+  formatPaymentMethod,
 } from '../../components/common';
 import {
   cancelMyHiringRequestApi,
@@ -27,6 +30,7 @@ export default function UserRequestDetailPage() {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -177,6 +181,52 @@ export default function UserRequestDetailPage() {
               <p className="text-text-main mt-0.5">{request.cancellationReason}</p>
             </div>
           )}
+          {request.payment && (
+            <div className="mt-4 pt-4 border-t border-border text-sm space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                Payment Details
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-text-muted">Method</p>
+                  <p className="font-medium text-text-main">
+                    {formatPaymentMethod(request.payment.paymentMethod)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-text-muted">Amount</p>
+                  <p className="font-semibold text-text-main">
+                    ₹{Number(request.payment.amount || 0).toLocaleString('en-IN')}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-text-muted">Payment Status</p>
+                  <div className="mt-0.5">
+                    <PaymentStatusBadge payment={request.payment} />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs text-text-muted">Transaction Ref</p>
+                  <p className="font-mono text-xs text-text-main">
+                    {request.payment.transactionReference || '—'}
+                  </p>
+                </div>
+              </div>
+              {request.payment.paymentMethod === 'online_demo' &&
+                request.payment.paymentStatus === 'pending' &&
+                !['Cancelled', 'Rejected'].includes(request.status) && (
+                  <div className="pt-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setDemoModalOpen(true)}
+                    >
+                      Pay Now (Demo QR)
+                    </Button>
+                  </div>
+                )}
+            </div>
+          )}
         </Card>
 
         <Card title="Status Timeline">
@@ -217,6 +267,19 @@ export default function UserRequestDetailPage() {
           </div>
         </form>
       </Modal>
+
+      <DemoQrPaymentModal
+        isOpen={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        booking={request}
+        payment={request.payment}
+        onPaymentSuccess={(updatedPayment) => {
+          setRequest((prev) =>
+            prev ? { ...prev, payment: updatedPayment } : prev
+          );
+          setToastMsg('Demo payment completed (Paid (Demo)).');
+        }}
+      />
     </div>
   );
 }

@@ -126,3 +126,80 @@ export async function updateAdminHiringRequestStatusApi(
   }
   return { ok: true, request: res.data.request };
 }
+
+export async function simulateDemoPaymentApi(bookingId) {
+  const res = await apiRequest(
+    `/payments/${encodeURIComponent(bookingId)}/simulate-demo`,
+    { method: 'POST', body: JSON.stringify({}) }
+  );
+  if (!res.ok || !res.data?.payment) {
+    return {
+      ok: false,
+      status: res.status,
+      error: res.error || 'Failed to simulate demo payment.',
+    };
+  }
+  return { ok: true, payment: res.data.payment };
+}
+
+export async function confirmOfflinePaymentApi(bookingId, confirmed = true) {
+  const res = await apiRequest(
+    `/payments/${encodeURIComponent(bookingId)}/confirm-offline`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ confirmed }),
+    }
+  );
+  if (!res.ok || !res.data?.payment) {
+    return {
+      ok: false,
+      status: res.status,
+      error: res.error || 'Failed to confirm offline payment.',
+    };
+  }
+  return { ok: true, payment: res.data.payment };
+}
+
+export async function fetchMyPaymentsApi() {
+  const res = await apiRequest('/payments/my', { method: 'GET' });
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      payments: [],
+      error: res.error || 'Failed to load payments.',
+    };
+  }
+  return { ok: true, payments: res.data?.payments || [] };
+}
+
+export async function fetchSingerPaymentsApi() {
+  const res = await apiRequest('/payments/singer', { method: 'GET' });
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      payments: [],
+      error: res.error || 'Failed to load singer payments.',
+    };
+  }
+  return { ok: true, payments: res.data?.payments || [] };
+}
+
+export async function fetchAdminPaymentsApi() {
+  const res = await apiRequest('/payments/admin', { method: 'GET' });
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      payments: [],
+      summary: null,
+      error: res.error || 'Failed to load admin payments.',
+    };
+  }
+  return {
+    ok: true,
+    payments: res.data?.payments || [],
+    summary: res.data?.summary || null,
+  };
+}

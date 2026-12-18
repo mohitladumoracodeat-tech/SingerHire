@@ -1,17 +1,34 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MapPin, BadgeCheck } from 'lucide-react';
+import { Heart, MapPin, BadgeCheck, Mic2 } from 'lucide-react';
 import { Button } from './Button';
 import { StarRating } from './StarRating';
 
 export function SingerCard({ singer, isFavourite = false, onToggleFavourite }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const avatarSrc = singer.avatar || singer.image || '';
+  const showImage = Boolean(avatarSrc) && !imgFailed;
+
   return (
     <div className="group rounded-[18px] border border-border bg-surface shadow-xs overflow-hidden transition-all duration-150 hover:shadow-md hover:border-border-strong flex flex-col">
       <div className="relative h-56 w-full overflow-hidden bg-slate-100">
-        <img
-          src={singer.avatar}
-          alt={singer.name}
-          className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-        />
+        {showImage ? (
+          <img
+            src={avatarSrc}
+            alt={singer.name}
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-primary/10 via-slate-100 to-secondary/10 text-primary">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface/90 shadow-xs border border-border">
+              <Mic2 className="h-7 w-7 text-primary" />
+            </div>
+            <span className="text-xs font-semibold text-text-muted px-3 text-center truncate max-w-full">
+              {singer.name}
+            </span>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => onToggleFavourite?.(singer.id)}

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
-  Compass,
   Heart,
   GitCompare,
   CalendarCheck,
@@ -17,7 +16,6 @@ import { SearchInput } from '../common';
 
 const USER_NAV_ITEMS = [
   { to: '/user/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/user/explore', label: 'Explore Singers', icon: Compass },
   { to: '/user/favourites', label: 'Favourites', icon: Heart },
   { to: '/user/compare', label: 'Compare Singers', icon: GitCompare },
   { to: '/user/requests', label: 'Hiring Requests', icon: CalendarCheck },

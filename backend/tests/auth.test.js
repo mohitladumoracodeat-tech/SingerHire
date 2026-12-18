@@ -140,6 +140,10 @@ function createMockDb() {
       return [{ affectedRows: 1 }];
     }
 
+    if (sql.startsWith('UPDATE users SET failed_login_attempts')) {
+      return [{ affectedRows: 1 }];
+    }
+
     if (sql.startsWith('DELETE FROM revoked_tokens')) {
       return [{ affectedRows: 0 }];
     }
@@ -334,7 +338,41 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
     userToken = setCookie.split(';')[0];
   });
 
-  it('7 & 10. Pending Review Singer login is allowed and sets HttpOnly cookie', async () => {
+  it('7 & 10. Pending/Rejected Singer login is blocked (403, no cookie); Approved Singer login succeeds', async () => {
+    // 1) Pending Review -> 403 SINGER_PENDING_APPROVAL, no cookie
+    const pendingRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: '9223456780',
+        password: 'SingerPass123!',
+      }),
+    });
+    const pendingBody = await pendingRes.json();
+    assert.equal(pendingRes.status, 403);
+    assert.equal(pendingBody.code, 'SINGER_PENDING_APPROVAL');
+    assert.equal(pendingRes.headers.get('set-cookie'), null);
+
+    // 2) Rejected -> 403 SINGER_REJECTED, no cookie
+    const singerProfile = mockDb.state.singerProfiles.find(
+      (p) => p.stage_name === 'Singer Live'
+    );
+    singerProfile.approval_status = 'Rejected';
+    const rejectedRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: '9223456780',
+        password: 'SingerPass123!',
+      }),
+    });
+    const rejectedBody = await rejectedRes.json();
+    assert.equal(rejectedRes.status, 403);
+    assert.equal(rejectedBody.code, 'SINGER_REJECTED');
+    assert.equal(rejectedRes.headers.get('set-cookie'), null);
+
+    // 3) Approved -> 200 + HttpOnly cookie
+    singerProfile.approval_status = 'Approved';
     const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -347,7 +385,7 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
     const setCookie = res.headers.get('set-cookie') || '';
     assert.equal(res.status, 200);
     assert.equal(body.user.role, 'singer');
-    assert.equal(body.user.status, 'Pending Review');
+    assert.equal(body.user.status, 'Approved');
     assert.equal(body.token, undefined);
     assert.match(setCookie, /singerhire_session=/);
     singerToken = setCookie.split(';')[0];

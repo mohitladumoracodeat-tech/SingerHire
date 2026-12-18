@@ -9,6 +9,7 @@ import { createAdminRouter } from './routes/adminRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createHiringRequestRouter } from './routes/hiringRequestRoutes.js';
 import { createNotificationRouter } from './routes/notificationRoutes.js';
+import { createPaymentRouter } from './routes/paymentRoutes.js';
 import { createReviewRouter } from './routes/reviewRoutes.js';
 import {
   createPublicSingersRouter,
@@ -46,6 +47,7 @@ export function createApp(options = {}) {
   
   app.use('/api/v1/auth', createAuthRouter(dbPoolGetter));
   app.use('/api/v1/hiring-requests', createHiringRequestRouter(dbPoolGetter));
+  app.use('/api/v1/payments', createPaymentRouter(dbPoolGetter));
   app.use('/api/v1/singers', createPublicSingersRouter(dbPoolGetter));
   app.use('/api/v1/singer', createSingerPanelRouter(dbPoolGetter));
   app.use('/api/v1/reviews', createReviewRouter(dbPoolGetter));

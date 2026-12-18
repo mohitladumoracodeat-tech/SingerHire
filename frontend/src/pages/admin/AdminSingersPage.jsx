@@ -49,8 +49,9 @@ export default function AdminSingersPage() {
   const loadSingers = useCallback(async () => {
     setLoading(true);
     const res = await fetchAdminSingersApi();
-    if (res.ok && res.data?.singers) {
-      setSingers(res.data.singers.map(mapAdminSinger));
+    const list = res.singers || res.data?.singers;
+    if (res.ok && Array.isArray(list)) {
+      setSingers(list.map(mapAdminSinger));
     } else if (!res.ok) {
       setToast({
         type: 'error',

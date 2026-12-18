@@ -4,11 +4,14 @@ import { CheckCircle2 } from 'lucide-react';
 import {
   Button,
   Card,
+  DemoQrPaymentModal,
   EmptyState,
   Input,
   PageHeader,
+  PaymentStatusBadge,
   Select,
   Toast,
+  formatPaymentMethod,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { fetchPublicSingersApi } from '../../services/platformApi';
@@ -54,6 +57,7 @@ export default function HireRequestPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [createdReq, setCreatedReq] = useState(null);
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const [form, setForm] = useState({
     eventType: 'Wedding',
@@ -68,6 +72,7 @@ export default function HireRequestPage() {
     requiredLanguage: 'Hindi',
     specialRequirements: '',
     contactDetails: `${user?.name || ''} • ${user?.mobile || ''}`,
+    paymentMethod: 'offline',
   });
 
   if (loadingSingers) {
@@ -140,6 +145,9 @@ export default function HireRequestPage() {
 
     setCreatedReq(res.request);
     setStep('done');
+    if (res.request?.payment?.paymentMethod === 'online_demo') {
+      setShowDemoModal(true);
+    }
   };
 
   if (step === 'done' && createdReq) {
@@ -159,7 +167,7 @@ export default function HireRequestPage() {
                 {createdReq.reference}
               </span>
             </p>
-            <div className="rounded-xl border border-border bg-background p-4 text-left text-sm space-y-1">
+            <div className="rounded-xl border border-border bg-background p-4 text-left text-sm space-y-1.5">
               <p>
                 <span className="text-text-muted">Singer:</span>{' '}
                 <span className="font-medium text-text-main">{singer.name}</span>
@@ -169,10 +177,48 @@ export default function HireRequestPage() {
                 {createdReq.eventType} on {createdReq.eventDate} at{' '}
                 {createdReq.venueName}, {createdReq.city}
               </p>
+              {createdReq.payment && (
+                <>
+                  <p>
+                    <span className="text-text-muted">Payment Method:</span>{' '}
+                    <span className="font-medium text-text-main">
+                      {formatPaymentMethod(createdReq.payment.paymentMethod)}
+                    </span>
+                  </p>
+                  <p>
+                    <span className="text-text-muted">Amount:</span>{' '}
+                    <span className="font-semibold text-text-main">
+                      ₹{Number(createdReq.payment.amount || 0).toLocaleString('en-IN')}
+                    </span>
+                  </p>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <span className="text-text-muted">Payment Status:</span>
+                    <PaymentStatusBadge payment={createdReq.payment} />
+                  </div>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
+              {createdReq.payment?.paymentMethod === 'online_demo' &&
+                createdReq.payment?.paymentStatus !== 'paid' && (
+                  <Button
+                    variant="primary"
+                    onClick={() => setShowDemoModal(true)}
+                  >
+                    Pay Now (Demo QR)
+                  </Button>
+                )}
               <Link to={`/user/requests/${createdReq.id}`}>
-                <Button variant="primary">View Request</Button>
+                <Button
+                  variant={
+                    createdReq.payment?.paymentMethod === 'online_demo' &&
+                    createdReq.payment?.paymentStatus !== 'paid'
+                      ? 'outline'
+                      : 'primary'
+                  }
+                >
+                  View Request
+                </Button>
               </Link>
               <Link to="/explore-singers">
                 <Button variant="outline">Back to Explore</Button>
@@ -180,6 +226,18 @@ export default function HireRequestPage() {
             </div>
           </div>
         </Card>
+
+        <DemoQrPaymentModal
+          isOpen={showDemoModal}
+          onClose={() => setShowDemoModal(false)}
+          booking={createdReq}
+          payment={createdReq.payment}
+          onPaymentSuccess={(updatedPayment) =>
+            setCreatedReq((prev) =>
+              prev ? { ...prev, payment: updatedPayment } : prev
+            )
+          }
+        />
       </div>
     );
   }
@@ -317,6 +375,71 @@ export default function HireRequestPage() {
               }
             />
 
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-semibold text-text-main">
+                  Payment Method
+                </label>
+                <span className="text-xs font-medium text-text-muted">
+                  Singer Base Rate: ₹{singer.startingFee.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
+                    form.paymentMethod === 'offline'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="offline"
+                    checked={form.paymentMethod === 'offline'}
+                    onChange={() =>
+                      setForm({ ...form, paymentMethod: 'offline' })
+                    }
+                    className="mt-1 accent-primary"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-text-main">
+                      Offline Payment
+                    </p>
+                    <p className="text-xs text-text-muted">
+                      Pay directly offline; singer confirms payment receipt.
+                    </p>
+                  </div>
+                </label>
+                <label
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
+                    form.paymentMethod === 'online_demo'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="online_demo"
+                    checked={form.paymentMethod === 'online_demo'}
+                    onChange={() =>
+                      setForm({ ...form, paymentMethod: 'online_demo' })
+                    }
+                    className="mt-1 accent-primary"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-text-main">
+                      Online Payment (Demo Mode)
+                    </p>
+                    <p className="text-xs text-text-muted">
+                      Simulated QR payment for testing (no real money).
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
+
             <Button type="submit" variant="primary">
               Review Request
             </Button>
@@ -343,6 +466,13 @@ export default function HireRequestPage() {
             <p>
               <span className="text-text-muted">Contact:</span>{' '}
               {form.contactDetails}
+            </p>
+            <p>
+              <span className="text-text-muted">Payment Method:</span>{' '}
+              <span className="font-medium text-text-main">
+                {formatPaymentMethod(form.paymentMethod)}
+              </span>{' '}
+              (₹{singer.startingFee.toLocaleString('en-IN')})
             </p>
           </div>
           {error && (

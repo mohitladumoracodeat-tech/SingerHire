@@ -24,6 +24,7 @@ import {
   Card,
   DataTable,
   PageHeader,
+  PaymentStatusBadge,
   SectionHeader,
 } from '../../components/common';
 import { fetchAdminSingersApi } from '../../services/adminApi';
@@ -103,6 +104,16 @@ export default function AdminDashboardPage() {
       key: 'status',
       label: 'Status',
       render: (val) => <Badge status={val} />,
+    },
+    {
+      key: 'payment',
+      label: 'Payment',
+      render: (payment) =>
+        payment ? (
+          <PaymentStatusBadge payment={payment} />
+        ) : (
+          <span className="text-xs text-text-muted">—</span>
+        ),
     },
   ];
 

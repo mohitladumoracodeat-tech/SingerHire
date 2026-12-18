@@ -35,6 +35,7 @@ export async function apiRequest(path, options = {}) {
       ok: false,
       status: response.status,
       error: data?.error || `Request failed (${response.status}).`,
+      data,
     };
   }
 

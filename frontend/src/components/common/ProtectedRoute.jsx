@@ -29,7 +29,7 @@ export function ProtectedRoute({
   if (requireApprovedSinger && user.role === 'singer') {
     const singerStatus = user.status || 'Pending Review';
     if (singerStatus !== 'Approved') {
-      return <Navigate to="/singer/pending-approval" replace />;
+      return <Navigate to="/login" replace />;
     }
   }
 
@@ -47,7 +47,7 @@ export function GuestOnlyRoute({ children }) {
     if (user.role === 'singer') {
       const singerStatus = user.status || 'Pending Review';
       if (singerStatus !== 'Approved') {
-        return <Navigate to="/singer/pending-approval" replace />;
+        return <Navigate to="/login" replace />;
       }
     }
     return <Navigate to={getDashboardPathByRole(user.role)} replace />;

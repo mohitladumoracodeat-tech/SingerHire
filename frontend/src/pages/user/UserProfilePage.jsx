@@ -28,6 +28,7 @@ export default function UserProfilePage() {
     photoUrl: '',
     photoName: '',
   }));
+  const [savedProfile, setSavedProfile] = useState(form);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -41,7 +42,11 @@ export default function UserProfilePage() {
       const res = await fetchUserProfileApi();
       if (!active) return;
       if (res.ok && res.data?.profile) {
-        setForm((prev) => ({ ...prev, ...res.data.profile }));
+        setForm((prev) => {
+          const next = { ...prev, ...res.data.profile };
+          setSavedProfile(next);
+          return next;
+        });
       } else {
         setToast({
           type: 'error',
@@ -283,7 +288,7 @@ export default function UserProfilePage() {
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  setForm(getUserProfile(user));
+                  setForm(savedProfile);
                   setDirty(false);
                   setIsEditing(false);
                 }}

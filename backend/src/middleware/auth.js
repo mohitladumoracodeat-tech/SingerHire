@@ -42,7 +42,7 @@ export function createAuthMiddleware(dbPoolGetter = getPool) {
       }
 
       const [rows] = await pool.query(
-        `SELECT u.id, u.name, u.email, u.mobile, u.role, u.city, u.account_status,
+        `SELECT u.id, u.name, u.email, u.mobile, u.role, u.city, u.account_status, u.password_changed_at,
                 sp.stage_name, sp.approval_status, sp.review_reason, sp.reviewed_at
          FROM users u
          LEFT JOIN singer_profiles sp ON sp.user_id = u.id
@@ -56,9 +56,39 @@ export function createAuthMiddleware(dbPoolGetter = getPool) {
       }
 
       const dbUser = rows[0];
+      if (dbUser.password_changed_at && payload.iat) {
+        const changedAtMs = new Date(dbUser.password_changed_at).getTime();
+        if (Number.isFinite(changedAtMs) && payload.iat * 1000 < changedAtMs) {
+          return next(
+            new AppError(
+              'Session expired after password reset. Please sign in again.',
+              401
+            )
+          );
+        }
+      }
+
       if (dbUser.account_status !== 'Active') {
         return next(
           new AppError('Account is inactive or suspended.', 403)
+        );
+      }
+
+      if (dbUser.role === 'singer' && dbUser.approval_status !== 'Approved') {
+        return next(
+          new AppError(
+            dbUser.approval_status === 'Rejected'
+              ? 'Your singer profile application has been rejected by the admin.'
+              : 'Your singer profile is currently pending admin approval.',
+            403,
+            {
+              code:
+                dbUser.approval_status === 'Rejected'
+                  ? 'SINGER_REJECTED'
+                  : 'SINGER_PENDING_APPROVAL',
+              approvalStatus: dbUser.approval_status || 'Pending Review',
+            }
+          )
         );
       }
 

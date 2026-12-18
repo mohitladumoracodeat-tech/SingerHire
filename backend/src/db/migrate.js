@@ -40,6 +40,9 @@ async function migrate() {
       }
     };
 
+    await ensureColumn('users', 'failed_login_attempts', 'INT NOT NULL DEFAULT 0 AFTER account_status');
+    await ensureColumn('users', 'locked_until', 'DATETIME NULL AFTER failed_login_attempts');
+    await ensureColumn('users', 'password_changed_at', 'TIMESTAMP NULL AFTER locked_until');
     await ensureColumn('singer_profiles', 'review_reason', 'VARCHAR(500) NULL AFTER approval_status');
     await ensureColumn('singer_profiles', 'reviewed_by', 'BIGINT UNSIGNED NULL AFTER review_reason');
     await ensureColumn('singer_profiles', 'reviewed_at', 'TIMESTAMP NULL AFTER reviewed_by');

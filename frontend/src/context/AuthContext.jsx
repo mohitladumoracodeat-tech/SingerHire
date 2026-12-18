@@ -9,8 +9,8 @@ export function AuthProvider({ children }) {
 
   const restoreSession = useCallback(async () => {
     setAuthLoading(true);
-    const res = await apiRequest('/auth/me', { method: 'GET' });
-    if (res.ok && res.data?.user) {
+    const res = await apiRequest('/auth/session', { method: 'GET' });
+    if (res.ok && res.data?.authenticated && res.data?.user) {
       setUser(res.data.user);
       setAuthLoading(false);
       return res.data.user;
@@ -37,7 +37,14 @@ export function AuthProvider({ children }) {
     });
 
     if (!res.ok || !res.data?.user) {
-      return { ok: false, error: res.error || 'Login failed.' };
+      return {
+        ok: false,
+        error: res.error || 'Login failed.',
+        code: res.data?.code || '',
+        approvalStatus: res.data?.approvalStatus || '',
+        lockedUntil: res.data?.lockedUntil || '',
+        remainingSeconds: Number(res.data?.remainingSeconds || 0),
+      };
     }
 
     setUser(res.data.user);

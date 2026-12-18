@@ -7,10 +7,13 @@ import {
   Input,
   Modal,
   PageHeader,
+  PaymentStatusBadge,
   StatusTimeline,
   Toast,
+  formatPaymentMethod,
 } from '../../components/common';
 import {
+  confirmOfflinePaymentApi,
   fetchSingerEnquiriesApi,
   updateEnquiryBySingerApi,
 } from '../../services/hiringRequestApi';
@@ -27,6 +30,8 @@ export default function SingerEnquiriesPage() {
   const [rejectReason, setRejectReason] = useState('');
   const [internalNote, setInternalNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmPayOpen, setConfirmPayOpen] = useState(false);
+  const [confirmPayChecked, setConfirmPayChecked] = useState(false);
   const [toast, setToast] = useState(null);
 
   const filtered =
@@ -214,9 +219,12 @@ export default function SingerEnquiriesPage() {
                   </p>
                   <Badge status={req.status} />
                 </div>
-                <p className="text-xs text-text-muted mt-1">
-                  {req.eventDate} • {req.reference}
-                </p>
+                <div className="flex items-center justify-between gap-2 mt-1">
+                  <p className="text-xs text-text-muted">
+                    {req.eventDate} • {req.reference}
+                  </p>
+                  {req.payment && <PaymentStatusBadge payment={req.payment} />}
+                </div>
               </div>
             ))}
           </div>
@@ -259,6 +267,57 @@ export default function SingerEnquiriesPage() {
                     </p>
                   </div>
                 </div>
+
+                {selected.payment && (
+                  <div className="mt-4 pt-4 border-t border-border text-sm space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                      Payment Information
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs text-text-muted">Method</p>
+                        <p className="font-medium text-text-main">
+                          {formatPaymentMethod(selected.payment.paymentMethod)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-text-muted">Amount</p>
+                        <p className="font-semibold text-text-main">
+                          ₹{Number(selected.payment.amount || 0).toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-text-muted">Payment Status</p>
+                        <div className="mt-0.5">
+                          <PaymentStatusBadge payment={selected.payment} />
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-text-muted">Transaction Ref</p>
+                        <p className="font-mono text-xs text-text-main">
+                          {selected.payment.transactionReference || '—'}
+                        </p>
+                      </div>
+                    </div>
+                    {selected.payment.paymentMethod === 'offline' &&
+                      selected.payment.paymentStatus === 'pending' &&
+                      !['Rejected', 'Cancelled'].includes(selected.status) && (
+                        <div className="pt-2">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={submitting}
+                            onClick={() => {
+                              setConfirmPayChecked(false);
+                              setConfirmPayOpen(true);
+                            }}
+                          >
+                            Confirm Offline Payment Received
+                          </Button>
+                        </div>
+                      )}
+                  </div>
+                )}
 
                 {selected.status === 'Pending' && (
                   <div className="mt-6 flex flex-wrap gap-3">
@@ -334,6 +393,77 @@ export default function SingerEnquiriesPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={confirmPayOpen}
+        onClose={() => setConfirmPayOpen(false)}
+        title="Confirm Offline Payment Received"
+        description="Only confirm after you have actually received the offline payment from the client."
+      >
+        <div className="space-y-4 text-sm">
+          <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
+            <p>
+              <span className="text-text-muted">Booking:</span>{' '}
+              <span className="font-mono font-semibold text-text-main">
+                {selected?.reference}
+              </span>
+            </p>
+            <p>
+              <span className="text-text-muted">Amount:</span>{' '}
+              <span className="font-semibold text-text-main">
+                ₹{Number(selected?.payment?.amount || 0).toLocaleString('en-IN')}
+              </span>
+            </p>
+          </div>
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={confirmPayChecked}
+              onChange={(e) => setConfirmPayChecked(e.target.checked)}
+              className="mt-0.5 accent-primary"
+            />
+            <span className="text-text-main">
+              I confirm that I have received this offline payment from the client.
+            </span>
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setConfirmPayOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!confirmPayChecked || submitting}
+              onClick={async () => {
+                if (!selected?.id || !confirmPayChecked || submitting) return;
+                setSubmitting(true);
+                const res = await confirmOfflinePaymentApi(selected.id, true);
+                setSubmitting(false);
+                if (!res.ok) {
+                  setToast({
+                    type: 'error',
+                    title: 'Confirmation Failed',
+                    message: res.error || 'Could not confirm offline payment.',
+                  });
+                  return;
+                }
+                const updated = { ...selected, payment: res.payment };
+                setSelected(updated);
+                setRequests((prev) =>
+                  prev.map((r) => (r.id === updated.id ? updated : r))
+                );
+                setConfirmPayOpen(false);
+                setToast({
+                  type: 'success',
+                  title: 'Payment Confirmed',
+                  message: `Offline payment for ${selected.reference} marked as Paid.`,
+                });
+              }}
+            >
+              {submitting ? 'Confirming...' : 'Confirm Payment'}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

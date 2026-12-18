@@ -16,5 +16,6 @@ export function errorHandler(err, _req, res, _next) {
   res.status(statusCode).json({
     ok: false,
     error: message,
+    ...(err.details && typeof err.details === 'object' ? err.details : {}),
   });
 }

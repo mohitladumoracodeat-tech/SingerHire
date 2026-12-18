@@ -51,6 +51,14 @@ export function validateCreateHiringRequest(body) {
     return { ok: false, error: 'Contact details are required.' };
   }
 
+  const rawPaymentMethod = String(body?.paymentMethod || '').trim() || 'offline';
+  if (!['offline', 'online_demo'].includes(rawPaymentMethod)) {
+    return {
+      ok: false,
+      error: 'Invalid payment method. Choose offline or online_demo.',
+    };
+  }
+
   return {
     ok: true,
     data: {
@@ -69,6 +77,7 @@ export function validateCreateHiringRequest(body) {
       requiredLanguage,
       specialRequirements,
       contactDetails,
+      paymentMethod: rawPaymentMethod,
     },
   };
 }
@@ -92,10 +101,10 @@ export function validateSingerAction(body) {
   const updates = {};
   if (hasStatus) {
     const status = String(body.status).trim();
-    if (!['Accepted', 'Rejected'].includes(status)) {
+    if (!['Accepted', 'Rejected', 'Completed'].includes(status)) {
       return {
         ok: false,
-        error: 'Singers can only set status to Accepted or Rejected.',
+        error: 'Singers can only set status to Accepted, Rejected, or Completed.',
       };
     }
     updates.status = status;

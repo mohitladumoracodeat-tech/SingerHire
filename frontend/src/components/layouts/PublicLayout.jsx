@@ -52,7 +52,7 @@ export function PublicLayout({ children }) {
   }, [hideNavbar]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-text-main">
+    <div className="min-h-screen flex flex-col bg-background text-text-main overflow-x-hidden">
       {/* Header — permanently fixed Dynamic Island */}
       {!hideNavbar && (
         <header className="fixed top-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] sm:w-[calc(100%-3rem)] pointer-events-none flex flex-col items-center">

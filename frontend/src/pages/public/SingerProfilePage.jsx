@@ -137,11 +137,17 @@ export default function SingerProfilePage() {
         </div>
         <div className="p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-            <img
-              src={singer.avatar}
-              alt={singer.name}
-              className="h-24 w-24 rounded-2xl object-cover border-4 border-surface shadow-md -mt-14 sm:-mt-16 bg-surface"
-            />
+            {singer.avatar || singer.image ? (
+              <img
+                src={singer.avatar || singer.image}
+                alt={singer.name}
+                className="h-24 w-24 rounded-2xl object-cover border-4 border-surface shadow-md -mt-14 sm:-mt-16 bg-surface"
+              />
+            ) : (
+              <div className="flex h-24 w-24 items-center justify-center rounded-2xl border-4 border-surface shadow-md -mt-14 sm:-mt-16 bg-gradient-to-br from-primary to-secondary text-2xl font-bold text-white shrink-0">
+                {(singer.name || 'S').slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold text-text-main">
@@ -226,26 +232,31 @@ export default function SingerProfilePage() {
           </Card>
 
           <Card title="Audio & Video Portfolio">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {singer.portfolio.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between rounded-xl border border-border bg-background p-4"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <PlayCircle className="h-8 w-8 text-primary shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-text-main truncate">
-                        {item.title}
-                      </p>
-                      <p className="text-xs text-text-muted">
-                        {item.type} • {item.duration}
-                      </p>
+            {(singer.portfolio || []).length === 0 ? (
+              <p className="text-sm text-text-muted">No portfolio items added yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {(singer.portfolio || []).map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between rounded-xl border border-border bg-background p-4"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <PlayCircle className="h-8 w-8 text-primary shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-text-main truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-text-muted">
+                          {item.mediaType || item.type || 'Media'}
+                          {item.duration ? ` • ${item.duration}` : ''}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </Card>
 
           <Card title="Client Reviews">
@@ -270,26 +281,34 @@ export default function SingerProfilePage() {
 
         <div className="space-y-6">
           <Card title="Services & Packages">
-            <div className="space-y-3">
-              {singer.packages.map((pkg) => (
-                <div
-                  key={pkg.name}
-                  className="rounded-xl border border-border bg-background p-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-text-main">{pkg.name}</p>
-                    <p className="text-sm font-bold text-primary">
-                      ₹{pkg.price.toLocaleString('en-IN')}
+            {(singer.services || singer.packages || []).length === 0 ? (
+              <p className="text-sm text-text-muted">No packages listed yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {(singer.services || singer.packages || []).map((pkg, idx) => (
+                  <div
+                    key={pkg.id || pkg.title || pkg.name || idx}
+                    className="rounded-xl border border-border bg-background p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-text-main">
+                        {pkg.title || pkg.name}
+                      </p>
+                      <p className="text-sm font-bold text-primary">
+                        ₹{Number(pkg.price || 0).toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <p className="mt-1 text-xs text-text-muted">
+                      {pkg.description || pkg.includes || pkg.duration || ''}
                     </p>
                   </div>
-                  <p className="mt-1 text-xs text-text-muted">{pkg.includes}</p>
-                </div>
-              ))}
-              <p className="text-xs text-text-muted pt-1">
-                * Final quote depends on event location, duration, and sound
-                setup requirements.
-              </p>
-            </div>
+                ))}
+                <p className="text-xs text-text-muted pt-1">
+                  * Final quote depends on event location, duration, and sound
+                  setup requirements.
+                </p>
+              </div>
+            )}
           </Card>
 
           <Card title="Languages & Availability" icon={Calendar}>

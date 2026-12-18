@@ -27,6 +27,7 @@ import {
   Card,
   DataTable,
   PageHeader,
+  PaymentStatusBadge,
   SectionHeader,
 } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
@@ -53,7 +54,12 @@ function calculateProfileCompletion(profile = {}) {
     ),
   ];
   const completed = checks.filter(Boolean).length;
-  return Math.round((completed / checks.length) * 100);
+  const total = checks.length;
+  return {
+    percentage: Math.round((completed / total) * 100),
+    completed,
+    total,
+  };
 }
 
 function buildMonthlyEnquirySeries(requests = []) {
@@ -136,6 +142,16 @@ export default function SingerDashboardPage() {
       key: 'status',
       label: 'Status',
       render: (val) => <Badge status={val} />,
+    },
+    {
+      key: 'payment',
+      label: 'Payment',
+      render: (payment) =>
+        payment ? (
+          <PaymentStatusBadge payment={payment} />
+        ) : (
+          <span className="text-xs text-text-muted">—</span>
+        ),
     },
   ];
 

@@ -100,8 +100,9 @@ function createOtpMockPool() {
 
       if (q.startsWith('UPDATE password_reset_otps SET used_at = NOW()')) {
         const uid = Number(params[0]);
+        const keepId = q.includes('id <> ?') ? Number(params[1]) : null;
         otps.forEach((o) => {
-          if (o.user_id === uid && o.used_at === null) {
+          if (o.user_id === uid && o.used_at === null && (keepId === null || o.id !== keepId)) {
             o.used_at = new Date();
           }
         });

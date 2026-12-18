@@ -13,6 +13,7 @@ import {
   Button,
   DataTable,
   PageHeader,
+  PaymentStatusBadge,
   SectionHeader,
   SingerCard,
 } from '../../components/common';
@@ -82,6 +83,16 @@ export default function UserDashboardPage() {
       key: 'status',
       label: 'Status',
       render: (val) => <Badge status={val} />,
+    },
+    {
+      key: 'payment',
+      label: 'Payment',
+      render: (payment) =>
+        payment ? (
+          <PaymentStatusBadge payment={payment} />
+        ) : (
+          <span className="text-xs text-text-muted">—</span>
+        ),
     },
     {
       key: 'id',
