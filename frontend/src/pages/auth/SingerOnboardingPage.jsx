@@ -438,10 +438,15 @@ export default function SingerOnboardingPage() {
                     <Phone className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       placeholder="9876543210"
                       value={form.mobile}
                       onChange={(e) => {
-                        setForm({ ...form, mobile: e.target.value });
+                        setForm({
+                          ...form,
+                          mobile: e.target.value.replace(/\D/g, '').slice(0, 10),
+                        });
                         if (errors.mobile) setErrors({ ...errors, mobile: undefined });
                       }}
                       className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:outline-none focus:border-[#7C3AED] focus:ring-4 focus:ring-purple-500/10"

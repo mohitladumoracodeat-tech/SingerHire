@@ -289,8 +289,16 @@ export default function AdminProfilePage() {
               />
               <Input
                 label="Mobile Number"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={form?.mobile || ''}
-                onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    mobile: e.target.value.replace(/\D/g, '').slice(0, 10),
+                  })
+                }
               />
               <Input
                 label="Department"

@@ -308,10 +308,12 @@ export default function RegisterPage() {
                   <input
                     id="user-mobile"
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
                     placeholder="9876543210"
                     value={form.mobile}
                     onChange={(e) => {
-                      setForm({ ...form, mobile: e.target.value });
+                      setForm({ ...form, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) });
                       if (errors.mobile) setErrors({ ...errors, mobile: undefined });
                     }}
                     className={`w-full h-11 pl-10 pr-3 rounded-xl bg-[#F8FAFC] focus:bg-white border text-sm text-[#0F172A] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-4 ${

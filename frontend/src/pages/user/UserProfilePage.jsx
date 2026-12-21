@@ -264,8 +264,13 @@ export default function UserProfilePage() {
               />
               <Input
                 label="Mobile Number"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={form?.mobile || ''}
-                onChange={(e) => updateField('mobile', e.target.value)}
+                onChange={(e) =>
+                  updateField('mobile', e.target.value.replace(/\D/g, '').slice(0, 10))
+                }
               />
               <Input
                 label="City *"
