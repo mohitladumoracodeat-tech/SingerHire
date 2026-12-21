@@ -42,6 +42,21 @@ export function getConfig() {
       database: process.env.DB_NAME || 'singerhire',
       user: process.env.DB_USER || 'root',
       password: process.env.DB_PASSWORD ?? '',
+      ssl: process.env.DB_SSL === 'true',
+      sslCaPath: String(process.env.DB_SSL_CA || '').trim(),
+    },
+    cookieSameSite: ['lax', 'strict', 'none'].includes(
+      String(process.env.COOKIE_SAME_SITE || '').trim().toLowerCase()
+    )
+      ? String(process.env.COOKIE_SAME_SITE).trim().toLowerCase()
+      : 'lax',
+    email: {
+      provider: String(process.env.EMAIL_PROVIDER || 'smtp').trim().toLowerCase(),
+      brevoApiKey: String(process.env.BREVO_API_KEY || '').trim(),
+      mailFrom: String(
+        process.env.MAIL_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || ''
+      ).trim(),
+      mailFromName: String(process.env.MAIL_FROM_NAME || 'SingerHire').trim(),
     },
     jwt: {
       secret: process.env.JWT_SECRET,

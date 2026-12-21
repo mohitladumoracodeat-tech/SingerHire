@@ -23,12 +23,13 @@ export function parseCookies(cookieHeader = '') {
 }
 
 export function getSessionCookieOptions(rememberMe = true) {
-  const { nodeEnv } = getConfig();
+  const { nodeEnv, cookieSameSite } = getConfig();
   const isProd = nodeEnv === 'production';
+  const sameSite = isProd && cookieSameSite === 'none' ? 'none' : cookieSameSite === 'strict' ? 'strict' : 'lax';
   const base = {
     httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
+    secure: isProd || sameSite === 'none',
+    sameSite,
     path: '/',
   };
   if (rememberMe !== false) {
@@ -38,11 +39,13 @@ export function getSessionCookieOptions(rememberMe = true) {
 }
 
 export function getLockoutCookieOptions(maxAgeMs = 5 * 60 * 60 * 1000) {
-  const { nodeEnv } = getConfig();
+  const { nodeEnv, cookieSameSite } = getConfig();
+  const isProd = nodeEnv === 'production';
+  const sameSite = isProd && cookieSameSite === 'none' ? 'none' : cookieSameSite === 'strict' ? 'strict' : 'lax';
   return {
     httpOnly: true,
-    secure: nodeEnv === 'production',
-    sameSite: 'lax',
+    secure: isProd || sameSite === 'none',
+    sameSite,
     path: '/',
     maxAge: Math.max(1000, maxAgeMs),
   };
