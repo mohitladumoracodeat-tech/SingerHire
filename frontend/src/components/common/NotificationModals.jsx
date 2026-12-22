@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   Bell,
@@ -71,9 +72,9 @@ export function NotificationDetailModal({
   const meta = getNotificationMeta(notification.type);
   const Icon = meta.icon;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/55 backdrop-blur-[3px] p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -153,7 +154,8 @@ export function NotificationDetailModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -201,20 +203,20 @@ export function AllNotificationsModal({
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-2 sm:p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/55 backdrop-blur-[3px] p-3 sm:p-6"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="all-notif-title"
     >
       <div
-        className="w-full max-w-3xl h-[92vh] sm:h-auto sm:max-h-[85vh] flex flex-col rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden"
+        className="w-full max-w-[900px] max-h-[90vh] sm:max-h-[85vh] flex flex-col rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border bg-background/60">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-border bg-background/60">
           <div>
             <h2 id="all-notif-title" className="text-lg font-bold text-text-main">
               All Notifications
@@ -227,7 +229,7 @@ export function AllNotificationsModal({
             type="button"
             onClick={onClose}
             aria-label="Close all notifications"
-            className="rounded-lg p-1.5 text-text-muted hover:bg-slate-100 hover:text-text-main cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-text-secondary hover:bg-slate-100 hover:text-text-main focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -360,6 +362,7 @@ export function AllNotificationsModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

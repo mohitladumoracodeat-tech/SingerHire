@@ -22,8 +22,10 @@ import {
 function createInitialSingerForm(user) {
   return {
     stageName: user?.stageName || user?.name || '',
-    profilePhoto: '',
-    coverPhoto: '',
+    photoUrl: '',
+    photoName: '',
+    coverUrl: '',
+    coverName: '',
     city: user?.city || '',
     bio: '',
     genres: [],
@@ -33,7 +35,9 @@ function createInitialSingerForm(user) {
     performanceStyles: '',
     soloOrBand: 'Solo',
     specialSkills: '',
-    socialLinks: { instagram: '', youtube: '', spotify: '' },
+    socialLink: '',
+    musicLink: '',
+    videoLink: '',
     status: user?.status || 'Pending Review',
   };
 }
@@ -63,6 +67,8 @@ const LANGUAGE_OPTIONS = [
 export default function SingerProfilePage() {
   const { user, updateSessionUser } = useAuth();
   const [form, setForm] = useState(() => createInitialSingerForm(user));
+  const [savedForm, setSavedForm] = useState(() => createInitialSingerForm(user));
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -72,25 +78,26 @@ export default function SingerProfilePage() {
   useEffect(() => {
     let active = true;
     (async () => {
+      setLoadingProfile(true);
       const res = await fetchSingerProfileApi();
       if (!active) return;
       if (res.ok && res.data?.profile) {
         const p = res.data.profile;
-        setForm((prev) => ({
-          ...prev,
-          stageName: p.stageName || prev.stageName,
-          city: p.city || prev.city,
+        const nextForm = {
+          ...createInitialSingerForm(user),
+          stageName: p.stageName || '',
+          photoUrl: p.photoUrl || '',
+          city: p.city || '',
           bio: p.bio || '',
           genres: [p.primaryGenre, ...(p.additionalGenres || [])].filter(Boolean),
           languages: p.languages || [],
           experience: p.experienceYears ?? 0,
           soloOrBand: p.performanceType || 'Solo',
-          socialLinks: {
-            ...(prev.socialLinks || {}),
-            instagram: p.socialLink || '',
-          },
-          status: p.status || prev.status,
-        }));
+          socialLink: p.socialLink || '',
+          status: p.status || 'Pending Review',
+        };
+        setForm(nextForm);
+        setSavedForm(nextForm);
       } else if (!res.ok) {
         setToast({
           type: 'error',
@@ -98,6 +105,7 @@ export default function SingerProfilePage() {
           message: res.error || 'Unable to load singer profile.',
         });
       }
+      setLoadingProfile(false);
     })();
     return () => {
       active = false;
@@ -144,11 +152,8 @@ export default function SingerProfilePage() {
       languages: form.languages || ['Hindi'],
       performanceType: form.soloOrBand || 'Solo',
       experienceYears: Number(form.experience || 0) || 0,
-      socialLink:
-        form.socialLinks?.instagram ||
-        form.socialLinks?.youtube ||
-        form.socialLinks?.spotify ||
-        '',
+      photoUrl: form.photoUrl || '',
+      socialLink: String(form.socialLink || '').trim(),
     });
     setSaving(false);
 
@@ -161,6 +166,24 @@ export default function SingerProfilePage() {
       return;
     }
 
+    if (res.data?.profile) {
+      const p = res.data.profile;
+      const synced = {
+        ...form,
+        stageName: p.stageName || '',
+        photoUrl: p.photoUrl || '',
+        city: p.city || '',
+        bio: p.bio || '',
+        genres: [p.primaryGenre, ...(p.additionalGenres || [])].filter(Boolean),
+        languages: p.languages || [],
+        experience: p.experienceYears ?? 0,
+        soloOrBand: p.performanceType || 'Solo',
+        socialLink: p.socialLink || '',
+        status: p.status || form.status,
+      };
+      setForm(synced);
+      setSavedForm(synced);
+    }
     updateSessionUser({ name: form.stageName.trim(), city: form.city.trim() });
     setDirty(false);
     setIsEditing(false);
@@ -173,6 +196,11 @@ export default function SingerProfilePage() {
 
   return (
     <div className="max-w-4xl space-y-6">
+      {loadingProfile && (
+        <div className="rounded-xl border border-border bg-surface px-4 py-2 text-xs text-text-muted">
+          Loading latest saved profile from database...
+        </div>
+      )}
       <PageHeader
         title="My Singer Profile"
         description="Manage your public artist profile, photos, talent details, and links."
@@ -356,10 +384,11 @@ export default function SingerProfilePage() {
               options={[
                 { value: 'Solo', label: 'Solo' },
                 { value: 'Band', label: 'Band' },
+                { value: 'Duo', label: 'Duo' },
                 { value: 'Solo & Band', label: 'Solo & Band' },
               ]}
-              value={form.format || 'Solo & Band'}
-              onChange={(v) => updateField('format', v)}
+              value={form.soloOrBand || 'Solo'}
+              onChange={(v) => updateField('soloOrBand', v)}
               searchable={false}
             />
             <Input
@@ -398,7 +427,7 @@ export default function SingerProfilePage() {
               type="button"
               variant="outline"
               onClick={() => {
-                setForm(getSingerProfileData(user));
+                setForm(savedForm);
                 setDirty(false);
                 setIsEditing(false);
               }}

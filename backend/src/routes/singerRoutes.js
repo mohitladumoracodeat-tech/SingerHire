@@ -248,6 +248,7 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
       const pool = dbPoolGetter();
       const [rows] = await pool.query(
         `SELECT u.id, u.name AS full_name, u.email, u.mobile, u.city,
+                us.photo_url,
                 sp.stage_name, sp.primary_genre, sp.additional_genres,
                 sp.languages, sp.performance_type, sp.experience_years,
                 sp.bio, sp.location, sp.social_link, sp.event_types,
@@ -255,6 +256,7 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
                 sp.approval_status, sp.review_reason, sp.reviewed_at
          FROM users u
          INNER JOIN singer_profiles sp ON sp.user_id = u.id
+         LEFT JOIN user_settings us ON us.user_id = u.id
          WHERE u.id = ? LIMIT 1`,
         [req.auth.user.id]
       );
@@ -283,6 +285,7 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
           startingPrice: Number(r.starting_price || 0),
           pricingUnit: r.pricing_unit || 'Per Event',
           serviceDescription: r.service_description || '',
+          photoUrl: r.photo_url || '',
           status: r.approval_status,
           reviewReason: r.review_reason || '',
           reviewedAt: r.reviewed_at || null,
@@ -296,23 +299,80 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
   router.put('/profile', async (req, res, next) => {
     try {
       const pool = dbPoolGetter();
+      const [existingRows] = await pool.query(
+        `SELECT u.id, u.name AS full_name, u.email, u.mobile, u.city,
+                us.photo_url,
+                sp.stage_name, sp.primary_genre, sp.additional_genres,
+                sp.languages, sp.performance_type, sp.experience_years,
+                sp.bio, sp.location, sp.social_link, sp.event_types,
+                sp.starting_price, sp.pricing_unit, sp.service_description,
+                sp.approval_status, sp.review_reason, sp.reviewed_at
+         FROM users u
+         INNER JOIN singer_profiles sp ON sp.user_id = u.id
+         LEFT JOIN user_settings us ON us.user_id = u.id
+         WHERE u.id = ? LIMIT 1`,
+        [req.auth.user.id]
+      );
+      if (existingRows.length === 0) {
+        return next(new AppError('Singer profile not found.', 404));
+      }
+      const ex = existingRows[0];
       const b = req.body || {};
-      const stageName = String(b.stageName || req.auth.user.name).trim();
-      const city = String(b.city || req.auth.user.city).trim();
-      const primaryGenre = String(b.primaryGenre || 'Bollywood').trim();
-      const additionalGenres = Array.isArray(b.additionalGenres)
-        ? b.additionalGenres
-        : [];
-      const languages = Array.isArray(b.languages) ? b.languages : ['Hindi'];
-      const performanceType = String(b.performanceType || 'Solo').trim();
-      const experienceYears = Math.max(0, Number(b.experienceYears || 0) || 0);
-      const bio = String(b.bio || '').trim();
-      const location = String(b.location || '').trim();
-      const socialLink = String(b.socialLink || '').trim();
-      const eventTypes = Array.isArray(b.eventTypes) ? b.eventTypes : [];
-      const startingPrice = Math.max(0, Number(b.startingPrice || 0) || 0);
-      const pricingUnit = String(b.pricingUnit || 'Per Event').trim();
-      const serviceDescription = String(b.serviceDescription || '').trim();
+
+      const stageName =
+        b.stageName !== undefined
+          ? String(b.stageName || '').trim()
+          : ex.stage_name || req.auth.user.name;
+      const city =
+        b.city !== undefined
+          ? String(b.city || '').trim()
+          : ex.city || req.auth.user.city;
+      const primaryGenre =
+        b.primaryGenre !== undefined
+          ? String(b.primaryGenre || '').trim() || ex.primary_genre || 'Bollywood'
+          : ex.primary_genre || 'Bollywood';
+      const additionalGenres =
+        b.additionalGenres !== undefined && Array.isArray(b.additionalGenres)
+          ? b.additionalGenres
+          : parseJsonArr(ex.additional_genres);
+      const languages =
+        b.languages !== undefined && Array.isArray(b.languages)
+          ? b.languages
+          : parseJsonArr(ex.languages);
+      const performanceType =
+        b.performanceType !== undefined
+          ? String(b.performanceType || '').trim() || ex.performance_type || 'Solo'
+          : ex.performance_type || 'Solo';
+      const experienceYears =
+        b.experienceYears !== undefined
+          ? Math.max(0, Number(b.experienceYears || 0) || 0)
+          : Number(ex.experience_years || 0);
+      const bio =
+        b.bio !== undefined ? String(b.bio || '').trim() : ex.bio || '';
+      const location =
+        b.location !== undefined
+          ? String(b.location || '').trim()
+          : ex.location || '';
+      const socialLink =
+        b.socialLink !== undefined
+          ? String(b.socialLink || '').trim()
+          : ex.social_link || '';
+      const eventTypes =
+        b.eventTypes !== undefined && Array.isArray(b.eventTypes)
+          ? b.eventTypes
+          : parseJsonArr(ex.event_types);
+      const startingPrice =
+        b.startingPrice !== undefined
+          ? Math.max(0, Number(b.startingPrice || 0) || 0)
+          : Number(ex.starting_price || 0);
+      const pricingUnit =
+        b.pricingUnit !== undefined
+          ? String(b.pricingUnit || '').trim() || ex.pricing_unit || 'Per Event'
+          : ex.pricing_unit || 'Per Event';
+      const serviceDescription =
+        b.serviceDescription !== undefined
+          ? String(b.serviceDescription || '').trim()
+          : ex.service_description || '';
 
       if (!stageName || !city) {
         return next(new AppError('Stage name and city are required.', 400));
@@ -322,6 +382,15 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
         city,
         req.auth.user.id,
       ]);
+
+      if (b.photoUrl !== undefined) {
+        await pool.query(
+          `INSERT INTO user_settings (user_id, photo_url)
+           VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE photo_url = VALUES(photo_url)`,
+          [req.auth.user.id, String(b.photoUrl || '').trim() || null]
+        );
+      }
       // Deliberately NEVER updates approval_status from client payload
       await pool.query(
         `UPDATE singer_profiles
@@ -348,7 +417,51 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
         ]
       );
 
-      return res.status(200).json({ ok: true, message: 'Singer profile updated.' });
+      const [updatedRows] = await pool.query(
+        `SELECT u.id, u.name AS full_name, u.email, u.mobile, u.city,
+                us.photo_url,
+                sp.stage_name, sp.primary_genre, sp.additional_genres,
+                sp.languages, sp.performance_type, sp.experience_years,
+                sp.bio, sp.location, sp.social_link, sp.event_types,
+                sp.starting_price, sp.pricing_unit, sp.service_description,
+                sp.approval_status, sp.review_reason, sp.reviewed_at
+         FROM users u
+         INNER JOIN singer_profiles sp ON sp.user_id = u.id
+         LEFT JOIN user_settings us ON us.user_id = u.id
+         WHERE u.id = ? LIMIT 1`,
+        [req.auth.user.id]
+      );
+      const ur = updatedRows[0];
+      return res.status(200).json({
+        ok: true,
+        message: 'Singer profile updated.',
+        profile: ur
+          ? {
+              id: ur.id,
+              fullName: ur.full_name,
+              stageName: ur.stage_name,
+              email: ur.email,
+              mobile: ur.mobile,
+              city: ur.city,
+              primaryGenre: ur.primary_genre,
+              additionalGenres: parseJsonArr(ur.additional_genres),
+              languages: parseJsonArr(ur.languages),
+              performanceType: ur.performance_type,
+              experienceYears: Number(ur.experience_years || 0),
+              bio: ur.bio || '',
+              location: ur.location || '',
+              socialLink: ur.social_link || '',
+              eventTypes: parseJsonArr(ur.event_types),
+              startingPrice: Number(ur.starting_price || 0),
+              pricingUnit: ur.pricing_unit || 'Per Event',
+              serviceDescription: ur.service_description || '',
+              photoUrl: ur.photo_url || '',
+              status: ur.approval_status,
+              reviewReason: ur.review_reason || '',
+              reviewedAt: ur.reviewed_at || null,
+            }
+          : null,
+      });
     } catch (err) {
       return next(err);
     }
