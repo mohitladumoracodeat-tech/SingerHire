@@ -3,17 +3,27 @@ import { parseCookies, SESSION_COOKIE_NAME } from '../utils/cookies.js';
 import { AppError } from '../utils/errors.js';
 import { verifyAuthToken } from '../utils/jwt.js';
 
+function extractToken(req) {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (/^bearer\s+/i.test(authHeader)) {
+    const bearerToken = authHeader.replace(/^bearer\s+/i, '').trim();
+    if (bearerToken) {
+      return bearerToken;
+    }
+  }
+
+  const cookies =
+    req.cookies && typeof req.cookies === 'object'
+      ? req.cookies
+      : parseCookies(req.headers.cookie || '');
+
+  return String(cookies[SESSION_COOKIE_NAME] || '').trim();
+}
+
 export function createAuthMiddleware(dbPoolGetter = getPool) {
   async function authenticateJwt(req, _res, next) {
     try {
-      const cookies = parseCookies(req.headers.cookie || '');
-      let token = cookies[SESSION_COOKIE_NAME] || '';
-      if (!token) {
-        const authHeader = req.headers.authorization || '';
-        if (authHeader.startsWith('Bearer ')) {
-          token = authHeader.slice(7).trim();
-        }
-      }
+      const token = extractToken(req);
       if (!token) {
         return next(new AppError('Authentication session is required.', 401));
       }

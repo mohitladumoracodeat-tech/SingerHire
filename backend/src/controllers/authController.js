@@ -17,6 +17,12 @@ import {
   validateUserRegistration,
 } from '../validators/authValidators.js';
 
+function getRequestCookies(req) {
+  return req.cookies && typeof req.cookies === 'object'
+    ? req.cookies
+    : parseCookies(req.headers.cookie || '');
+}
+
 export function createAuthController(service = createAuthService()) {
   async function registerUser(req, res, next) {
     try {
@@ -60,7 +66,11 @@ export function createAuthController(service = createAuthService()) {
       const clearLockOpts = getLockoutCookieOptions();
       delete clearLockOpts.maxAge;
       res.clearCookie(LOCKOUT_COOKIE_NAME, clearLockOpts);
-      return res.status(200).json({ ok: true, user: result.user });
+      return res.status(200).json({
+        ok: true,
+        token: result.token,
+        user: result.user,
+      });
     } catch (err) {
       if (err.statusCode === 423 && err.details?.code === 'ACCOUNT_LOCKED') {
         const lockUserId = err.details._lockUserId;
@@ -81,7 +91,7 @@ export function createAuthController(service = createAuthService()) {
 
   async function lockStatus(req, res, next) {
     try {
-      const cookies = parseCookies(req.headers.cookie || '');
+      const cookies = getRequestCookies(req);
       const raw = cookies[LOCKOUT_COOKIE_NAME];
       if (!raw) {
         return res.status(200).json({ ok: true, locked: false });
@@ -113,7 +123,9 @@ export function createAuthController(service = createAuthService()) {
 
   async function logout(req, res, next) {
     try {
-      await service.logout(req.auth.jti, req.auth.exp);
+      if (req.auth?.jti) {
+        await service.logout(req.auth.jti, req.auth.exp);
+      }
       const cookieOpts = getSessionCookieOptions(true);
       delete cookieOpts.maxAge;
       res.clearCookie(SESSION_COOKIE_NAME, cookieOpts);
