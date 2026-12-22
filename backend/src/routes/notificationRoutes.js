@@ -37,7 +37,7 @@ export function createNotificationRouter(dbPoolGetter = getPool) {
         return next(new AppError('Invalid notification ID.', 400));
       }
       await service.markRead(id, req.auth.user.id);
-      return res.status(200).json({ ok: true });
+      return res.status(200).json({ ok: true, id, isRead: true });
     } catch (err) {
       return next(err);
     }

@@ -32,8 +32,8 @@ export function getConfig() {
     corsOrigins.push('http://localhost:4173');
   }
 
-  const rawSsl = String(process.env.DB_SSL ?? 'true').trim().toLowerCase();
-  const sslEnabled = rawSsl !== 'false' && rawSsl !== '0';
+  const rawSsl = String(process.env.DB_SSL ?? 'false').trim().toLowerCase();
+  const sslEnabled = rawSsl === 'true' || rawSsl === '1';
 
   return {
     port: Number(process.env.PORT || 5000),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -10,6 +10,11 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar, Badge } from '../common';
+import {
+  AllNotificationsModal,
+  NotificationDetailModal,
+  formatNotificationDate,
+} from '../common/NotificationModals';
 import { useAuth } from '../../context/AuthContext';
 import {
   fetchNotificationsApi,
@@ -30,6 +35,14 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [allNotifsOpen, setAllNotifsOpen] = useState(false);
+  const [selectedNotif, setSelectedNotif] = useState(null);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [notifError, setNotifError] = useState('');
+  const [markingAll, setMarkingAll] = useState(false);
+  const [markingNotifId, setMarkingNotifId] = useState(null);
+  const [markNotifError, setMarkNotifError] = useState('');
+  const markingIdsRef = useRef(new Set());
   const [notifications, setNotifications] = useState([]);
   const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
@@ -37,10 +50,15 @@ export function DashboardShell({
 
   const loadNotifications = useCallback(async () => {
     if (!user?.id) return;
+    setNotifLoading(true);
+    setNotifError('');
     const res = await fetchNotificationsApi();
     if (res.ok && res.data?.notifications) {
       setNotifications(res.data.notifications);
+    } else if (!res.ok) {
+      setNotifError(res.error || 'Failed to load notifications.');
     }
+    setNotifLoading(false);
   }, [user?.id]);
 
   useEffect(() => {
@@ -50,25 +68,60 @@ export function DashboardShell({
 
   const unreadCount = notifications.filter((n) => !n.is_read && !n.isRead).length;
 
-  const handleMarkRead = async (notif) => {
-    if (!notif.is_read && !notif.isRead) {
-      await markNotificationReadApi(notif.id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notif.id ? { ...n, is_read: 1, isRead: true } : n))
-      );
-    }
-    if (notif.link) {
-      setNotifOpen(false);
-      navigate(notif.link);
-    }
+  // Open detail modal FIRST; mark as read only after modal is opened for that notification
+  const handleOpenNotification = (notif) => {
+    setNotifOpen(false);
+    setMarkNotifError('');
+    setSelectedNotif(notif);
   };
 
+  useEffect(() => {
+    if (!selectedNotif) return;
+    const notifId = selectedNotif.id;
+    const alreadyRead = Boolean(selectedNotif.is_read || selectedNotif.isRead);
+    if (alreadyRead || markingIdsRef.current.has(notifId)) return;
+
+    let cancelled = false;
+    markingIdsRef.current.add(notifId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarkingNotifId(notifId);
+    setMarkNotifError('');
+
+    (async () => {
+      const res = await markNotificationReadApi(notifId);
+      markingIdsRef.current.delete(notifId);
+      if (cancelled) return;
+      setMarkingNotifId(null);
+      if (res.ok) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notifId ? { ...n, is_read: 1, isRead: true } : n))
+        );
+        setSelectedNotif((prev) =>
+          prev && prev.id === notifId ? { ...prev, is_read: 1, isRead: true } : prev
+        );
+      } else {
+        setMarkNotifError(res.error || 'Could not update read status. Please try again.');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedNotif]);
+
   const handleMarkAllRead = async () => {
+    if (markingAll || unreadCount === 0) return;
+    setMarkingAll(true);
+    setNotifError('');
     const res = await markAllNotificationsReadApi();
+    setMarkingAll(false);
     if (res.ok) {
       setNotifications((prev) =>
         prev.map((n) => ({ ...n, is_read: 1, isRead: true }))
       );
+      setSelectedNotif((prev) => (prev ? { ...prev, is_read: 1, isRead: true } : prev));
+    } else {
+      setNotifError(res.error || 'Failed to mark all notifications as read.');
     }
   };
 
@@ -300,33 +353,88 @@ export function DashboardShell({
                         No notifications yet.
                       </p>
                     ) : (
-                      notifications.map((n) => {
+                      notifications.slice(0, 6).map((n) => {
                         const isRead = Boolean(n.is_read || n.isRead);
                         return (
                           <button
                             key={n.id}
                             type="button"
-                            onClick={() => handleMarkRead(n)}
+                            onClick={() => handleOpenNotification(n)}
                             className={`w-full text-left rounded-xl p-2.5 transition-colors cursor-pointer ${
                               isRead
                                 ? 'text-text-muted hover:bg-elevated'
-                                : 'bg-primary-container/40 text-text-main font-medium hover:bg-primary-container/70'
+                                : 'bg-primary-container/45 text-text-main hover:bg-primary-container/75 border border-primary/15'
                             }`}
                           >
-                            <p className="text-xs font-semibold text-text-main truncate">
-                              {n.title}
-                            </p>
+                            <div className="flex items-start justify-between gap-2">
+                              <p
+                                className={`text-xs truncate ${
+                                  isRead ? 'font-normal text-text-main' : 'font-semibold text-text-main'
+                                }`}
+                              >
+                                {n.title}
+                              </p>
+                              {!isRead && (
+                                <span
+                                  className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"
+                                  aria-label="Unread"
+                                />
+                              )}
+                            </div>
                             <p className="text-[11px] text-text-muted mt-0.5 line-clamp-2">
                               {n.message}
+                            </p>
+                            <p className="text-[10px] text-text-muted mt-1">
+                              {formatNotificationDate(n.createdAt || n.created_at)}
                             </p>
                           </button>
                         );
                       })
                     )}
                   </div>
+                  <div className="mt-2 pt-2 border-t border-border">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        setAllNotifsOpen(true);
+                        loadNotifications();
+                      }}
+                      className="w-full rounded-xl py-2 text-center text-xs font-semibold text-primary hover:bg-primary-container/50 transition-colors cursor-pointer"
+                    >
+                      Show All Notifications
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
+
+            <AllNotificationsModal
+              isOpen={allNotifsOpen}
+              onClose={() => setAllNotifsOpen(false)}
+              notifications={notifications}
+              loading={notifLoading}
+              error={notifError}
+              onRefresh={loadNotifications}
+              onMarkAllRead={handleMarkAllRead}
+              onSelectNotification={handleOpenNotification}
+              markingAll={markingAll}
+            />
+
+            <NotificationDetailModal
+              notification={selectedNotif}
+              onClose={() => {
+                setSelectedNotif(null);
+                setMarkNotifError('');
+              }}
+              onNavigate={(link) => {
+                setSelectedNotif(null);
+                setAllNotifsOpen(false);
+                navigate(link);
+              }}
+              isMarkingRead={markingNotifId === selectedNotif?.id}
+              markError={markNotifError}
+            />
 
             {/* Profile Menu */}
             <div className="relative">
