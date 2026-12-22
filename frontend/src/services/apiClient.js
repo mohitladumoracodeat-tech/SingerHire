@@ -1,10 +1,52 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
+export const TOKEN_STORAGE_KEY = 'singerhire_token';
+const STALE_DEMO_KEYS = [
+  'singerhire_users',
+  'singerhire_requests',
+  'singerhire_favourites',
+];
+
+export function getStoredToken() {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearStoredAuth({ clearStaleDemoKeys = false } = {}) {
+  try {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (clearStaleDemoKeys) {
+      for (const key of STALE_DEMO_KEYS) {
+        window.localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export async function apiRequest(path, options = {}) {
+  const token = getStoredToken();
   const headers = {
     'Content-Type': 'application/json',
     'X-Requested-With': 'SingerHire',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };
 
@@ -31,6 +73,9 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/login')) {
+      clearStoredAuth();
+    }
     return {
       ok: false,
       status: response.status,

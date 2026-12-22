@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiRequest } from '../services/apiClient';
+import {
+  apiRequest,
+  clearStoredAuth,
+  setStoredToken,
+} from '../services/apiClient';
 
 const AuthContext = createContext(null);
 
@@ -16,6 +20,9 @@ export function AuthProvider({ children }) {
       return res.data.user;
     }
 
+    if (res.status === 401) {
+      clearStoredAuth();
+    }
     setUser(null);
     setAuthLoading(false);
     return null;
@@ -47,6 +54,9 @@ export function AuthProvider({ children }) {
       };
     }
 
+    if (res.data.token) {
+      setStoredToken(res.data.token);
+    }
     setUser(res.data.user);
     return { ok: true, user: res.data.user };
   };
@@ -103,8 +113,12 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    await apiRequest('/auth/logout', { method: 'POST' });
-    setUser(null);
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } finally {
+      clearStoredAuth({ clearStaleDemoKeys: true });
+      setUser(null);
+    }
   };
 
   const getCurrentUser = () => user;

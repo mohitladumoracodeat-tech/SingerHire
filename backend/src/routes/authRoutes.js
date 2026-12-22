@@ -25,7 +25,7 @@ export function createAuthRouter(dbPoolGetter = getPool) {
   router.get('/session', (req, res, next) => {
     const cookies = parseCookies(req.headers.cookie || '');
     const hasCookie = Boolean(cookies[SESSION_COOKIE_NAME]);
-    const hasBearer = Boolean((req.headers.authorization || '').startsWith('Bearer '));
+    const hasBearer = /^bearer\s+/i.test(String(req.headers.authorization || '').trim());
     if (!hasCookie && !hasBearer) {
       return res.status(200).json({ ok: true, authenticated: false, user: null });
     }
