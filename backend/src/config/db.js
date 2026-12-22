@@ -27,9 +27,7 @@ function buildSslConfig(db) {
 export function getPool() {
   if (!pool) {
     const { db } = getConfig();
-    const useSsl =
-      db.ssl !== false &&
-      String(process.env.DB_SSL || 'true').toLowerCase() !== 'false';
+    const useSsl = Boolean(db.ssl);
 
     pool = mysql.createPool({
       host: db.host,
@@ -38,6 +36,8 @@ export function getPool() {
       user: db.user,
       password: db.password,
       ...(useSsl ? { ssl: buildSslConfig(db) } : {}),
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
