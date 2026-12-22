@@ -20,10 +20,20 @@ export function AuthProvider({ children }) {
       return res.data.user;
     }
 
-    if (res.status === 401) {
+    if (res.status === 401 || res.status === 403) {
       clearStoredAuth();
+      setUser(null);
+      setAuthLoading(false);
+      return null;
     }
-    setUser(null);
+
+    if (res.ok && !res.data?.authenticated) {
+      setUser(null);
+      setAuthLoading(false);
+      return null;
+    }
+
+    // Transient network / 5xx error: keep singerhire_token and do not force-clear session
     setAuthLoading(false);
     return null;
   }, []);
