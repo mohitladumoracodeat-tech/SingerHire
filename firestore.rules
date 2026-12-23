@@ -1,0 +1,54 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return isSignedIn() ? request.auth.token.role : null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && role() == 'admin';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Default deny: all privileged reads/writes go through the Express backend (Admin SDK).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Authenticated user can read their own profile doc (cannot change role/status).
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // Public can read approved singer profiles; writes via backend only.
+    match /singerProfiles/{uid} {
+      allow read: if resource.data.approvalStatus == 'Approved' || isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // Public catalog collections (read-only on client).
+    match /categories/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /platformSettings/{key} {
+      allow read: if key == 'cms' || isAdmin();
+      allow write: if false;
+    }
+
+    match /reviews/{id} {
+      allow read: if resource.data.moderationStatus == 'Visible' || isAdmin();
+      allow write: if false;
+    }
+  }
+}

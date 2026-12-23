@@ -1,0 +1,68 @@
+{
+  "executedAt": "2026-12-23T11:45:37.563Z",
+  "targetProject": "singerhire",
+  "sourceBackup": "D:/MOHIT/SingerHire_Backups/tidb_2026-12-23T10-12-49/tidb_full_backup.json",
+  "sourceSha256Verified": true,
+  "firebaseAuth": {
+    "expected": 28,
+    "actual": 28,
+    "importSuccessCount": 28,
+    "importFailureCount": 0
+  },
+  "firestore": {
+    "expectedTotal": 191,
+    "actualTotal": 191,
+    "expectedCounts": {
+      "users": 28,
+      "userSettings": 2,
+      "singerProfiles": 13,
+      "categories": 10,
+      "platformSettings": 1,
+      "singerServices": 11,
+      "singerPortfolio": 10,
+      "singerAvailability": 10,
+      "hiringRequests": 18,
+      "payments": 2,
+      "reviews": 10,
+      "notifications": 34,
+      "userFavourites": 22,
+      "supportTickets": 10,
+      "supportTicketMessages": 10
+    },
+    "actualCounts": {
+      "users": 28,
+      "userSettings": 2,
+      "singerProfiles": 13,
+      "categories": 10,
+      "platformSettings": 1,
+      "singerServices": 11,
+      "singerPortfolio": 10,
+      "singerAvailability": 10,
+      "hiringRequests": 18,
+      "payments": 2,
+      "reviews": 10,
+      "notifications": 34,
+      "userFavourites": 22,
+      "supportTickets": 10,
+      "supportTicketMessages": 10
+    }
+  },
+  "imageCompression": [
+    {
+      "collection": "userSettings",
+      "docId": "sh_1",
+      "beforeBytes": 62943,
+      "afterBytes": 59483
+    },
+    {
+      "collection": "userSettings",
+      "docId": "sh_173",
+      "beforeBytes": 1031767,
+      "afterBytes": 8303
+    }
+  ],
+  "retiredExcluded": {
+    "password_reset_otps": 6,
+    "revoked_tokens": 32
+  }
+}

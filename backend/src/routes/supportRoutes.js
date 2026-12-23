@@ -1,223 +1,165 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { getPool } from '../config/db.js';
-import { createAuthMiddleware } from '../middleware/auth.js';
-import { createNotification } from '../services/notificationService.js';
+import { getFirestoreDb } from '../config/firebaseAdmin.js';
+import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuth.js';
+import { createFirebaseSupportAdminService } from '../services/firebaseSupportAdminService.js';
+import { COLLECTIONS } from '../services/firestoreService.js';
 import { AppError } from '../utils/errors.js';
 
-export function createSupportRouter(dbPoolGetter = getPool) {
+export function createSupportRouter(dbGetter = getFirestoreDb) {
   const router = Router();
-  const { authenticateJwt, requireActiveAccount, authorizeRoles } =
-    createAuthMiddleware(dbPoolGetter);
+  const supportSvc = createFirebaseSupportAdminService({ dbGetter });
+  const { authenticateFirebase, requireActiveAccount, authorizeRoles } =
+    createFirebaseAuthMiddleware();
 
-  router.use(authenticateJwt, requireActiveAccount);
+  router.use(authenticateFirebase, requireActiveAccount);
 
   // User or Singer creates a support ticket
-  router.post(
-    '/',
-    authorizeRoles('user', 'singer'),
-    async (req, res, next) => {
-      try {
-        const subject = String(req.body?.subject || '').trim();
-        const category = String(req.body?.category || 'General').trim();
-        const priority = ['Low', 'Medium', 'High'].includes(req.body?.priority)
-          ? req.body.priority
-          : 'Medium';
-        const message = String(req.body?.message || '').trim();
-
-        if (!subject || !message) {
-          return next(new AppError('Subject and message are required.', 400));
-        }
-
-        const pool = dbPoolGetter();
-        const reference = `TKT-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`;
-        const [result] = await pool.query(
-          `INSERT INTO support_tickets (reference, user_id, user_role, category, subject, priority, status)
-           VALUES (?, ?, ?, ?, ?, ?, 'Open')`,
-          [reference, req.auth.user.id, req.auth.user.role, category, subject, priority]
-        );
-        await pool.query(
-          `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_role, message)
-           VALUES (?, ?, ?, ?)`,
-          [result.insertId, req.auth.user.id, req.auth.user.role, message]
-        );
-
-        const [rows] = await pool.query(
-          'SELECT * FROM support_tickets WHERE id = ? LIMIT 1',
-          [result.insertId]
-        );
-        return res.status(201).json({ ok: true, ticket: rows[0] });
-      } catch (err) {
-        return next(err);
+  router.post('/', authorizeRoles('user', 'singer'), async (req, res, next) => {
+    try {
+      const subject = String(req.body?.subject || '').trim();
+      const category = String(req.body?.category || 'General').trim();
+      const priority = ['Low', 'Medium', 'High'].includes(req.body?.priority)
+        ? req.body.priority
+        : 'Medium';
+      const message = String(req.body?.message || '').trim();
+      if (!subject || !message) {
+        return next(new AppError('Subject and message are required.', 400));
       }
+
+      const db = dbGetter();
+      const ref = db.collection(COLLECTIONS.SUPPORT_TICKETS).doc();
+      const now = new Date().toISOString();
+      const ticket = {
+        id: ref.id,
+        reference: `TKT-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`,
+        userUid: req.auth.uid,
+        userRole: req.auth.role,
+        category,
+        subject,
+        priority,
+        status: 'Open',
+        assignedAdminUid: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await ref.set(ticket);
+      await ref.collection('messages').doc().set({
+        ticketId: ref.id,
+        senderUid: req.auth.uid,
+        senderRole: req.auth.role,
+        message,
+        createdAt: now,
+      });
+      return res.status(201).json({ ok: true, ticket });
+    } catch (err) {
+      return next(err);
     }
-  );
+  });
 
   // List own tickets
-  router.get(
-    '/my',
-    authorizeRoles('user', 'singer'),
-    async (req, res, next) => {
-      try {
-        const pool = dbPoolGetter();
-        const [rows] = await pool.query(
-          'SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC',
-          [req.auth.user.id]
-        );
-        return res.status(200).json({ ok: true, tickets: rows });
-      } catch (err) {
-        return next(err);
-      }
+  router.get('/my', authorizeRoles('user', 'singer'), async (req, res, next) => {
+    try {
+      const db = dbGetter();
+      const snap = await db
+        .collection(COLLECTIONS.SUPPORT_TICKETS)
+        .where('userUid', '==', req.auth.uid)
+        .get();
+      const tickets = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      return res.status(200).json({ ok: true, tickets });
+    } catch (err) {
+      return next(err);
     }
-  );
+  });
 
   // Admin: list all support tickets
-  router.get(
-    '/admin/all',
-    authorizeRoles('admin'),
-    async (_req, res, next) => {
-      try {
-        const pool = dbPoolGetter();
-        const [rows] = await pool.query(
-          `SELECT st.*, u.name AS user_name, u.email AS user_email
-           FROM support_tickets st
-           INNER JOIN users u ON u.id = st.user_id
-           ORDER BY st.created_at DESC`
-        );
-        return res.status(200).json({ ok: true, tickets: rows });
-      } catch (err) {
-        return next(err);
-      }
+  router.get('/admin/all', authorizeRoles('admin'), async (_req, res, next) => {
+    try {
+      const db = dbGetter();
+      const [tSnap, uSnap] = await Promise.all([
+        db.collection(COLLECTIONS.SUPPORT_TICKETS).get(),
+        db.collection(COLLECTIONS.USERS).get(),
+      ]);
+      const usersById = new Map(uSnap.docs.map((d) => [d.id, d.data()]));
+      const tickets = tSnap.docs
+        .map((d) => {
+          const t = d.data();
+          const u = usersById.get(t.userUid) || {};
+          return {
+            id: d.id,
+            ...t,
+            user_name: u.name || '',
+            user_email: u.email || '',
+          };
+        })
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      return res.status(200).json({ ok: true, tickets });
+    } catch (err) {
+      return next(err);
     }
-  );
+  });
 
-  // Admin: update ticket status / assignment
-  router.patch(
-    '/admin/:id',
-    authorizeRoles('admin'),
-    async (req, res, next) => {
-      try {
-        const id = Number(req.params.id);
-        const status = String(req.body?.status || '').trim();
-        if (!Number.isInteger(id) || id <= 0) {
-          return next(new AppError('Invalid ticket ID.', 400));
-        }
-        if (!['Open', 'In Progress', 'Resolved', 'Closed'].includes(status)) {
-          return next(new AppError('Invalid ticket status.', 400));
-        }
-        const pool = dbPoolGetter();
-        const [upd] = await pool.query(
-          'UPDATE support_tickets SET status = ?, assigned_admin_id = ? WHERE id = ?',
-          [status, req.auth.user.id, id]
-        );
-        if (upd.affectedRows === 0) {
-          return next(new AppError('Support ticket not found.', 404));
-        }
-        const [rows] = await pool.query(
-          'SELECT * FROM support_tickets WHERE id = ? LIMIT 1',
-          [id]
-        );
-        return res.status(200).json({ ok: true, ticket: rows[0] });
-      } catch (err) {
-        return next(err);
+  // Admin: update ticket status
+  router.patch('/admin/:id', authorizeRoles('admin'), async (req, res, next) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      const status = String(req.body?.status || '').trim();
+      if (!['Open', 'In Progress', 'Resolved', 'Closed'].includes(status)) {
+        return next(new AppError('Invalid ticket status.', 400));
       }
+      const db = dbGetter();
+      const ref = db.collection(COLLECTIONS.SUPPORT_TICKETS).doc(id);
+      const snap = await ref.get();
+      if (!snap.exists) return next(new AppError('Support ticket not found.', 404));
+      const patch = { status, assignedAdminUid: req.auth.uid, updatedAt: new Date().toISOString() };
+      await ref.update(patch);
+      return res.status(200).json({ ok: true, ticket: { id: snap.id, ...snap.data(), ...patch } });
+    } catch (err) {
+      return next(err);
     }
-  );
+  });
 
   // Ticket detail (owner or admin)
   router.get('/:id', async (req, res, next) => {
     try {
-      const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return next(new AppError('Invalid ticket ID.', 400));
+      const id = String(req.params.id || '').trim();
+      const db = dbGetter();
+      const ref = db.collection(COLLECTIONS.SUPPORT_TICKETS).doc(id);
+      const snap = await ref.get();
+      if (!snap.exists) return next(new AppError('Support ticket not found.', 404));
+      const ticket = { id: snap.id, ...snap.data() };
+      if (req.auth.role !== 'admin' && ticket.userUid !== req.auth.uid) {
+        return next(new AppError('You do not have permission to view this ticket.', 403));
       }
-      const pool = dbPoolGetter();
-      const [rows] = await pool.query(
-        'SELECT * FROM support_tickets WHERE id = ? LIMIT 1',
-        [id]
-      );
-      if (rows.length === 0) {
-        return next(new AppError('Support ticket not found.', 404));
-      }
-      const ticket = rows[0];
-      if (
-        req.auth.user.role !== 'admin' &&
-        Number(ticket.user_id) !== Number(req.auth.user.id)
-      ) {
-        return next(
-          new AppError('You do not have permission to view this ticket.', 403)
-        );
-      }
-
-      const [messages] = await pool.query(
-        `SELECT m.*, u.name AS sender_name
-         FROM support_ticket_messages m
-         INNER JOIN users u ON u.id = m.sender_user_id
-         WHERE m.ticket_id = ?
-         ORDER BY m.created_at ASC, m.id ASC`,
-        [id]
-      );
-
+      const [msgSnap, uSnap] = await Promise.all([
+        ref.collection('messages').get(),
+        db.collection(COLLECTIONS.USERS).get(),
+      ]);
+      const usersById = new Map(uSnap.docs.map((d) => [d.id, d.data()]));
+      const messages = msgSnap.docs
+        .map((d) => {
+          const m = d.data();
+          return { id: d.id, ...m, sender_name: usersById.get(m.senderUid)?.name || '' };
+        })
+        .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
       return res.status(200).json({ ok: true, ticket, messages });
     } catch (err) {
       return next(err);
     }
   });
 
-  // Reply to ticket (owner or admin)
+  // Reply to ticket
   router.post('/:id/messages', async (req, res, next) => {
     try {
-      const id = Number(req.params.id);
-      const message = String(req.body?.message || '').trim();
-      if (!Number.isInteger(id) || id <= 0) {
-        return next(new AppError('Invalid ticket ID.', 400));
-      }
-      if (!message) {
-        return next(new AppError('Reply message is required.', 400));
-      }
-
-      const pool = dbPoolGetter();
-      const [rows] = await pool.query(
-        'SELECT * FROM support_tickets WHERE id = ? LIMIT 1',
-        [id]
-      );
-      if (rows.length === 0) {
-        return next(new AppError('Support ticket not found.', 404));
-      }
-      const ticket = rows[0];
-      if (
-        req.auth.user.role !== 'admin' &&
-        Number(ticket.user_id) !== Number(req.auth.user.id)
-      ) {
-        return next(
-          new AppError('You do not have permission to reply to this ticket.', 403)
-        );
-      }
-
-      const [msgRes] = await pool.query(
-        `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_role, message)
-         VALUES (?, ?, ?, ?)`,
-        [id, req.auth.user.id, req.auth.user.role, message]
-      );
-
-      if (
-        req.auth.user.role === 'admin' &&
-        Number(ticket.user_id) !== Number(req.auth.user.id)
-      ) {
-        await createNotification(pool, {
-          recipientUserId: ticket.user_id,
-          type: 'support_reply',
-          title: 'Support Ticket Update',
-          message: `Admin replied on ticket ${ticket.reference}: "${ticket.subject}"`,
-          link:
-            ticket.user_role === 'singer'
-              ? '/singer/support'
-              : `/user/support/${ticket.id}`,
-          dedupeKey: `tkt_msg_${msgRes.insertId}`,
-        }).catch(() => {});
-      }
-
-      return res.status(201).json({ ok: true, messageId: msgRes.insertId });
+      const msg = await supportSvc.addSupportMessage({
+        ticketId: req.params.id,
+        senderUid: req.auth.uid,
+        senderRole: req.auth.role,
+        message: req.body?.message,
+      });
+      return res.status(201).json({ ok: true, message: msg });
     } catch (err) {
       return next(err);
     }

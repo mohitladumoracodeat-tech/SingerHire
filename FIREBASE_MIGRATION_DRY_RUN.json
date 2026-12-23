@@ -1,0 +1,153 @@
+{
+  "dryRun": true,
+  "sourceBackup": "D:/MOHIT/SingerHire_Backups/tidb_2026-12-23T10-12-49/tidb_full_backup.json",
+  "targetProject": "singerhire",
+  "generatedAt": "2026-12-23T11:39:09.976Z",
+  "counts": {
+    "tablesTotal": 17,
+    "sourceRowsTotal": 229,
+    "migratedRowsExpected": 191,
+    "retiredRowsExcluded": 38,
+    "firebaseAuthUsersExpected": 28
+  },
+  "authValidation": {
+    "validBcryptHashes": 28,
+    "invalidBcryptHashes": 0,
+    "duplicateUids": 0,
+    "duplicateEmails": 0,
+    "rolesBreakdown": {
+      "admin": 1,
+      "user": 14,
+      "singer": 13
+    }
+  },
+  "imageCompressionDryRun": [
+    {
+      "table": "user_settings",
+      "id": 1,
+      "field": "photo_url",
+      "beforeBytes": 62943,
+      "afterBytes": 59483,
+      "reductionPct": 5.5,
+      "underFirestore1MiBLimit": true,
+      "status": "PASS"
+    },
+    {
+      "table": "user_settings",
+      "id": 173,
+      "field": "photo_url",
+      "beforeBytes": 1031767,
+      "afterBytes": 8303,
+      "reductionPct": 99.2,
+      "underFirestore1MiBLimit": true,
+      "status": "PASS"
+    }
+  ],
+  "tables": [
+    {
+      "table": "categories",
+      "rows": 10,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "hiring_requests",
+      "rows": 18,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "notifications",
+      "rows": 34,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "password_reset_otps",
+      "rows": 6,
+      "action": "RETIRED",
+      "status": "PASS"
+    },
+    {
+      "table": "payments",
+      "rows": 2,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "platform_settings",
+      "rows": 1,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "reviews",
+      "rows": 10,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "revoked_tokens",
+      "rows": 32,
+      "action": "RETIRED",
+      "status": "PASS"
+    },
+    {
+      "table": "singer_availability",
+      "rows": 10,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "singer_portfolio",
+      "rows": 10,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "singer_profiles",
+      "rows": 13,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "singer_services",
+      "rows": 11,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "support_ticket_messages",
+      "rows": 10,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "support_tickets",
+      "rows": 10,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "user_favourites",
+      "rows": 22,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "user_settings",
+      "rows": 2,
+      "action": "MIGRATE",
+      "status": "PASS"
+    },
+    {
+      "table": "users",
+      "rows": 28,
+      "action": "MIGRATE",
+      "status": "PASS"
+    }
+  ],
+  "blockers": [
+    "Manual check required: confirm Email/Password provider is Enabled in Firebase Console -> Authentication -> Sign-in method."
+  ]
+}

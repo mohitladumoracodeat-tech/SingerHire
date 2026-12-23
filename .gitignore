@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Build output
+dist/
+frontend/dist/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.env.tidb
+*.pem
+
+# Firebase credentials (never commit private keys)
+*firebase-adminsdk*.json
+firebase-service-account.json
+service-account*.json
+firebase-debug.log
+.firebase/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
