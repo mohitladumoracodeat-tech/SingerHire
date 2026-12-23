@@ -479,23 +479,28 @@ export function createHiringRequestService(dbPoolGetter = getPool) {
       );
 
       if (updates.status) {
+        const isAccepted = updates.status === 'Accepted';
+        const isCompleted = updates.status === 'Completed';
         await createNotification(conn, {
           recipientUserId: row.user_id,
-          type:
-            updates.status === 'Accepted'
-              ? 'booking_confirmed'
-              : updates.status === 'Completed'
-                ? 'booking_completed'
-                : 'booking_rejected',
-          title:
-            updates.status === 'Accepted'
-              ? 'Booking Confirmed!'
+          type: isAccepted
+            ? 'booking_confirmed'
+            : isCompleted
+              ? 'booking_completed'
+              : 'booking_rejected',
+          title: isAccepted
+            ? 'Booking Confirmed!'
+            : isCompleted
+              ? 'Show Completed'
               : 'Booking Request Declined',
-          message:
-            updates.status === 'Accepted'
-              ? `${row.singer_name} accepted your request ${row.reference} for ${formatDateOnly(row.event_date)}.`
+          message: isAccepted
+            ? `${row.singer_name} accepted your request ${row.reference} for ${formatDateOnly(row.event_date)}.`
+            : isCompleted
+              ? `Your show with ${row.singer_name} has been completed. You can now share your experience by writing a review.`
               : `${row.singer_name} declined request ${row.reference}: ${updates.rejectionReason}`,
-          link: `/user/requests/${row.id}`,
+          link: isCompleted
+            ? `/singers/${row.singer_key || row.singer_user_id}#write-a-review`
+            : `/user/requests/${row.id}`,
           dedupeKey: `hr_${updates.status.toLowerCase()}_${row.id}`,
         }).catch(() => {});
       }

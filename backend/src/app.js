@@ -32,7 +32,7 @@ export function createApp(options = {}) {
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     })
   );
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '15mb' }));
   app.use(createCsrfMiddleware(corsOrigin));
 
   app.get('/api/v1/health', async (_req, res) => {

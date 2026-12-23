@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE_NAME,
 } from '../utils/cookies.js';
 import { AppError } from '../utils/errors.js';
+import { compressImageOrPassthrough } from '../services/imageCompressionService.js';
 
 export function createUserRouter(dbPoolGetter = getPool) {
   const router = Router();
@@ -52,9 +53,18 @@ export function createUserRouter(dbPoolGetter = getPool) {
   router.put('/profile', async (req, res, next) => {
     try {
       const pool = dbPoolGetter();
+      const [exRows] = await pool.query(
+        `SELECT u.name, u.city, us.preferred_genre, us.bio, us.photo_url,
+                us.email_notifications, us.sms_notifications, us.marketing_opt_in
+         FROM users u
+         LEFT JOIN user_settings us ON us.user_id = u.id
+         WHERE u.id = ? LIMIT 1`,
+        [req.auth.user.id]
+      );
+      const ex = exRows[0] || {};
       const b = req.body || {};
-      const name = String(b.name || req.auth.user.name).trim();
-      const city = String(b.city || req.auth.user.city).trim();
+      const name = b.name !== undefined ? String(b.name || '').trim() : ex.name || req.auth.user.name;
+      const city = b.city !== undefined ? String(b.city || '').trim() : ex.city || req.auth.user.city;
       if (!name || !city) {
         return next(new AppError('Name and city are required.', 400));
       }
@@ -64,6 +74,28 @@ export function createUserRouter(dbPoolGetter = getPool) {
         city,
         req.auth.user.id,
       ]);
+
+      const preferredGenre =
+        b.preferredGenre !== undefined
+          ? String(b.preferredGenre || 'Bollywood').trim()
+          : ex.preferred_genre || 'Bollywood';
+      const bio = b.bio !== undefined ? String(b.bio || '').trim() || null : ex.bio || null;
+      const photoUrl =
+        b.photoUrl !== undefined
+          ? await compressImageOrPassthrough(b.photoUrl, 'profile')
+          : ex.photo_url || null;
+      const emailNotif =
+        b.emailNotifications !== undefined
+          ? b.emailNotifications === false ? 0 : 1
+          : ex.email_notifications === 0 ? 0 : 1;
+      const smsNotif =
+        b.smsNotifications !== undefined
+          ? b.smsNotifications === false ? 0 : 1
+          : ex.sms_notifications === 0 ? 0 : 1;
+      const marketingOptIn =
+        b.marketingOptIn !== undefined
+          ? b.marketingOptIn ? 1 : 0
+          : ex.marketing_opt_in ? 1 : 0;
 
       await pool.query(
         `INSERT INTO user_settings (user_id, preferred_genre, bio, photo_url, email_notifications, sms_notifications, marketing_opt_in)
@@ -75,15 +107,7 @@ export function createUserRouter(dbPoolGetter = getPool) {
            email_notifications = VALUES(email_notifications),
            sms_notifications = VALUES(sms_notifications),
            marketing_opt_in = VALUES(marketing_opt_in)`,
-        [
-          req.auth.user.id,
-          String(b.preferredGenre || 'Bollywood').trim(),
-          String(b.bio || '').trim() || null,
-          String(b.photoUrl || '').trim() || null,
-          b.emailNotifications === false ? 0 : 1,
-          b.smsNotifications === false ? 0 : 1,
-          b.marketingOptIn ? 1 : 0,
-        ]
+        [req.auth.user.id, preferredGenre, bio, photoUrl, emailNotif, smsNotif, marketingOptIn]
       );
 
       return res.status(200).json({ ok: true, message: 'User profile updated.' });

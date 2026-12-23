@@ -117,6 +117,7 @@ export default function UserProfilePage() {
       return;
     }
 
+    setSavedProfile({ ...form });
     updateSessionUser({
       name: form.name.trim(),
       city: form.city.trim(),

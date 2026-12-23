@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getPool } from '../config/db.js';
 import { createAuthMiddleware } from '../middleware/auth.js';
 import { AppError } from '../utils/errors.js';
+import { compressImageOrPassthrough } from '../services/imageCompressionService.js';
 
 function parseJsonArr(raw) {
   if (!raw) return [];
@@ -34,20 +35,22 @@ export function createPublicSingersRouter(dbPoolGetter = getPool) {
       const pool = dbPoolGetter();
       const [rows] = await pool.query(
         `SELECT u.id AS user_id, u.name AS full_name, u.city,
+                us.photo_url,
                 sp.id AS profile_id, sp.stage_name, sp.primary_genre,
                 sp.additional_genres, sp.languages, sp.performance_type,
                 sp.experience_years, sp.bio, sp.location, sp.social_link,
                 sp.event_types, sp.starting_price, sp.pricing_unit,
-                sp.service_description, sp.approval_status,
+                sp.service_description, sp.cover_url, sp.approval_status,
                 COALESCE(AVG(r.rating), 0) AS avg_rating,
                 COUNT(r.id) AS review_count
          FROM users u
          INNER JOIN singer_profiles sp ON sp.user_id = u.id
+         LEFT JOIN user_settings us ON us.user_id = u.id
          LEFT JOIN reviews r
            ON (r.singer_user_id = u.id OR r.singer_key = CAST(u.id AS CHAR))
            AND r.moderation_status = 'Visible'
          WHERE u.role = 'singer' AND u.account_status = 'Active' AND sp.approval_status = 'Approved'
-         GROUP BY u.id, sp.id
+         GROUP BY u.id, sp.id, us.photo_url
          ORDER BY u.created_at DESC`
       );
       const singers = rows.map((row) => ({
@@ -67,6 +70,10 @@ export function createPublicSingersRouter(dbPoolGetter = getPool) {
         startingPrice: Number(row.starting_price || 0),
         pricingUnit: row.pricing_unit || 'Per Event',
         serviceDescription: row.service_description || '',
+        photoUrl: row.photo_url || '',
+        avatar: row.photo_url || '',
+        image: row.photo_url || '',
+        coverUrl: row.cover_url || '',
         verified: true,
         rating: Number(Number(row.avg_rating || 0).toFixed(1)),
         reviewCount: Number(row.review_count || 0),
@@ -88,13 +95,15 @@ export function createPublicSingersRouter(dbPoolGetter = getPool) {
       if (Number.isInteger(numericId) && numericId > 0) {
         const [rows] = await pool.query(
           `SELECT u.id AS user_id, u.name AS full_name, u.city,
+                  us.photo_url,
                   sp.stage_name, sp.primary_genre, sp.additional_genres,
                   sp.languages, sp.performance_type, sp.experience_years,
                   sp.bio, sp.location, sp.social_link, sp.event_types,
                   sp.starting_price, sp.pricing_unit, sp.service_description,
-                  sp.approval_status
+                  sp.cover_url, sp.approval_status
            FROM users u
            INNER JOIN singer_profiles sp ON sp.user_id = u.id
+           LEFT JOIN user_settings us ON us.user_id = u.id
            WHERE u.id = ? AND u.role = 'singer' AND u.account_status = 'Active' AND sp.approval_status = 'Approved'
            LIMIT 1`,
           [numericId]
@@ -103,9 +112,10 @@ export function createPublicSingersRouter(dbPoolGetter = getPool) {
       }
 
       const [reviews] = await pool.query(
-        `SELECT r.id, r.rating, r.comment, r.created_at, u.name AS reviewer_name
+        `SELECT r.id, r.rating, r.comment, r.created_at, u.name AS reviewer_name, rus.photo_url AS reviewer_photo_url
          FROM reviews r
          INNER JOIN users u ON u.id = r.user_id
+         LEFT JOIN user_settings rus ON rus.user_id = u.id
          WHERE (r.singer_key = ? OR (? IS NOT NULL AND r.singer_user_id = ?))
            AND r.moderation_status = 'Visible'
          ORDER BY r.created_at DESC`,
@@ -165,6 +175,11 @@ export function createPublicSingersRouter(dbPoolGetter = getPool) {
               startingPrice: Number(profile.starting_price || 0),
               pricingUnit: profile.pricing_unit || 'Per Event',
               serviceDescription: profile.service_description || '',
+              photoUrl: profile.photo_url || '',
+              avatar: profile.photo_url || '',
+              image: profile.photo_url || '',
+              coverUrl: profile.cover_url || '',
+              coverImage: profile.cover_url || '',
               verified: true,
               rating: avgRating,
               reviewCount,
@@ -178,6 +193,7 @@ export function createPublicSingersRouter(dbPoolGetter = getPool) {
           rating: Number(r.rating),
           comment: r.comment,
           reviewerName: r.reviewer_name,
+          reviewerPhotoUrl: r.reviewer_photo_url || '',
           createdAt: r.created_at,
         })),
         ratingSummary: { avgRating, reviewCount },
@@ -253,6 +269,8 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
                 sp.languages, sp.performance_type, sp.experience_years,
                 sp.bio, sp.location, sp.social_link, sp.event_types,
                 sp.starting_price, sp.pricing_unit, sp.service_description,
+                sp.cover_url, sp.instruments, sp.performance_styles,
+                sp.special_skills, sp.music_link, sp.video_link,
                 sp.approval_status, sp.review_reason, sp.reviewed_at
          FROM users u
          INNER JOIN singer_profiles sp ON sp.user_id = u.id
@@ -286,6 +304,12 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
           pricingUnit: r.pricing_unit || 'Per Event',
           serviceDescription: r.service_description || '',
           photoUrl: r.photo_url || '',
+          coverUrl: r.cover_url || '',
+          instruments: r.instruments || '',
+          performanceStyles: r.performance_styles || '',
+          specialSkills: r.special_skills || '',
+          musicLink: r.music_link || '',
+          videoLink: r.video_link || '',
           status: r.approval_status,
           reviewReason: r.review_reason || '',
           reviewedAt: r.reviewed_at || null,
@@ -306,6 +330,8 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
                 sp.languages, sp.performance_type, sp.experience_years,
                 sp.bio, sp.location, sp.social_link, sp.event_types,
                 sp.starting_price, sp.pricing_unit, sp.service_description,
+                sp.cover_url, sp.instruments, sp.performance_styles,
+                sp.special_skills, sp.music_link, sp.video_link,
                 sp.approval_status, sp.review_reason, sp.reviewed_at
          FROM users u
          INNER JOIN singer_profiles sp ON sp.user_id = u.id
@@ -373,6 +399,30 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
         b.serviceDescription !== undefined
           ? String(b.serviceDescription || '').trim()
           : ex.service_description || '';
+      const coverUrl =
+        b.coverUrl !== undefined
+          ? await compressImageOrPassthrough(b.coverUrl, 'cover')
+          : ex.cover_url || null;
+      const instruments =
+        b.instruments !== undefined
+          ? String(b.instruments || '').trim()
+          : ex.instruments || '';
+      const performanceStyles =
+        b.performanceStyles !== undefined
+          ? String(b.performanceStyles || '').trim()
+          : ex.performance_styles || '';
+      const specialSkills =
+        b.specialSkills !== undefined
+          ? String(b.specialSkills || '').trim()
+          : ex.special_skills || '';
+      const musicLink =
+        b.musicLink !== undefined
+          ? String(b.musicLink || '').trim()
+          : ex.music_link || '';
+      const videoLink =
+        b.videoLink !== undefined
+          ? String(b.videoLink || '').trim()
+          : ex.video_link || '';
 
       if (!stageName || !city) {
         return next(new AppError('Stage name and city are required.', 400));
@@ -384,11 +434,12 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
       ]);
 
       if (b.photoUrl !== undefined) {
+        const optimizedPhotoUrl = await compressImageOrPassthrough(b.photoUrl, 'profile');
         await pool.query(
           `INSERT INTO user_settings (user_id, photo_url)
            VALUES (?, ?)
            ON DUPLICATE KEY UPDATE photo_url = VALUES(photo_url)`,
-          [req.auth.user.id, String(b.photoUrl || '').trim() || null]
+          [req.auth.user.id, optimizedPhotoUrl]
         );
       }
       // Deliberately NEVER updates approval_status from client payload
@@ -397,7 +448,9 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
          SET stage_name = ?, primary_genre = ?, additional_genres = ?,
              languages = ?, performance_type = ?, experience_years = ?,
              bio = ?, location = ?, social_link = ?, event_types = ?,
-             starting_price = ?, pricing_unit = ?, service_description = ?
+             starting_price = ?, pricing_unit = ?, service_description = ?,
+             cover_url = ?, instruments = ?, performance_styles = ?,
+             special_skills = ?, music_link = ?, video_link = ?
          WHERE user_id = ?`,
         [
           stageName,
@@ -413,6 +466,12 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
           startingPrice,
           pricingUnit,
           serviceDescription,
+          coverUrl,
+          instruments,
+          performanceStyles,
+          specialSkills,
+          musicLink,
+          videoLink,
           req.auth.user.id,
         ]
       );
@@ -424,6 +483,8 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
                 sp.languages, sp.performance_type, sp.experience_years,
                 sp.bio, sp.location, sp.social_link, sp.event_types,
                 sp.starting_price, sp.pricing_unit, sp.service_description,
+                sp.cover_url, sp.instruments, sp.performance_styles,
+                sp.special_skills, sp.music_link, sp.video_link,
                 sp.approval_status, sp.review_reason, sp.reviewed_at
          FROM users u
          INNER JOIN singer_profiles sp ON sp.user_id = u.id
@@ -456,6 +517,12 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
               pricingUnit: ur.pricing_unit || 'Per Event',
               serviceDescription: ur.service_description || '',
               photoUrl: ur.photo_url || '',
+              coverUrl: ur.cover_url || '',
+              instruments: ur.instruments || '',
+              performanceStyles: ur.performance_styles || '',
+              specialSkills: ur.special_skills || '',
+              musicLink: ur.music_link || '',
+              videoLink: ur.video_link || '',
               status: ur.approval_status,
               reviewReason: ur.review_reason || '',
               reviewedAt: ur.reviewed_at || null,
@@ -486,6 +553,8 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
       const pool = dbPoolGetter();
       const title = String(req.body?.title || '').trim();
       if (!title) return next(new AppError('Portfolio title is required.', 400));
+      const optimizedMediaUrl = await compressImageOrPassthrough(req.body?.mediaUrl, 'portfolio');
+      const optimizedImageUrl = await compressImageOrPassthrough(req.body?.imageUrl, 'portfolio');
       const [result] = await pool.query(
         `INSERT INTO singer_portfolio (singer_user_id, title, category, media_type, media_url, image_url, description, is_featured, display_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -494,8 +563,8 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
           title,
           String(req.body?.category || 'Live Performance').trim(),
           String(req.body?.mediaType || 'Video').trim(),
-          String(req.body?.mediaUrl || '').trim() || null,
-          String(req.body?.imageUrl || '').trim() || null,
+          optimizedMediaUrl,
+          optimizedImageUrl,
           String(req.body?.description || '').trim() || null,
           req.body?.isFeatured ? 1 : 0,
           Number(req.body?.displayOrder || 0) || 0,
@@ -520,6 +589,8 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
       const title = String(req.body?.title || '').trim();
       if (!title) return next(new AppError('Portfolio title is required.', 400));
       const pool = dbPoolGetter();
+      const optimizedMediaUrl = await compressImageOrPassthrough(req.body?.mediaUrl, 'portfolio');
+      const optimizedImageUrl = await compressImageOrPassthrough(req.body?.imageUrl, 'portfolio');
       const [upd] = await pool.query(
         `UPDATE singer_portfolio
          SET title = ?, category = ?, media_type = ?, media_url = ?, image_url = ?, description = ?, is_featured = ?, display_order = ?
@@ -528,8 +599,8 @@ export function createSingerPanelRouter(dbPoolGetter = getPool) {
           title,
           String(req.body?.category || 'Live Performance').trim(),
           String(req.body?.mediaType || 'Video').trim(),
-          String(req.body?.mediaUrl || '').trim() || null,
-          String(req.body?.imageUrl || '').trim() || null,
+          optimizedMediaUrl,
+          optimizedImageUrl,
           String(req.body?.description || '').trim() || null,
           req.body?.isFeatured ? 1 : 0,
           Number(req.body?.displayOrder || 0) || 0,

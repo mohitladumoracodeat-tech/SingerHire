@@ -8,6 +8,7 @@ import {
   formatPaymentMethod,
 } from '../../components/common';
 import { fetchMyHiringRequestsApi } from '../../services/hiringRequestApi';
+import { fetchMyReviewsApi } from '../../services/platformApi';
 
 const TABS = [
   'All',
@@ -21,6 +22,7 @@ const TABS = [
 export default function UserRequestsPage() {
   const [activeTab, setActiveTab] = useState('All');
   const [requests, setRequests] = useState([]);
+  const [reviewedBookingIds, setReviewedBookingIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -28,13 +30,25 @@ export default function UserRequestsPage() {
     let active = true;
     (async () => {
       setLoading(true);
-      const res = await fetchMyHiringRequestsApi();
+      const [res, revRes] = await Promise.all([
+        fetchMyHiringRequestsApi(),
+        fetchMyReviewsApi(),
+      ]);
       if (!active) return;
       if (!res.ok) {
         setError(res.error || 'Failed to load hiring requests.');
       } else {
         setRequests(res.requests);
         setError('');
+      }
+      if (revRes.ok && Array.isArray(revRes.data?.reviews)) {
+        setReviewedBookingIds(
+          new Set(
+            revRes.data.reviews.map((r) =>
+              String(r.hiring_request_id || r.hiringRequestId || '')
+            )
+          )
+        );
       }
       setLoading(false);
     })();
@@ -88,14 +102,32 @@ export default function UserRequestsPage() {
     {
       key: 'id',
       label: 'Action',
-      render: (id) => (
-        <Link
-          to={`/user/requests/${id}`}
-          className="text-primary font-medium hover:underline"
-        >
-          View Details
-        </Link>
-      ),
+      render: (id, row) => {
+        const isReviewed = reviewedBookingIds.has(String(id));
+        const targetSingerKey = row?.singerKey || row?.singerId || row?.singer_user_id;
+        return (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/user/requests/${id}`}
+              className="text-primary font-medium hover:underline"
+            >
+              View Details
+            </Link>
+            {row?.status === 'Completed' && (
+              isReviewed ? (
+                <Badge status="Approved">Reviewed</Badge>
+              ) : targetSingerKey ? (
+                <Link
+                  to={`/singers/${targetSingerKey}#write-a-review`}
+                  className="rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
+                >
+                  Write a Review
+                </Link>
+              ) : null
+            )}
+          </div>
+        );
+      },
     },
   ];
 

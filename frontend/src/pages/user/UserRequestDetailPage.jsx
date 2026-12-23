@@ -19,11 +19,13 @@ import {
   cancelMyHiringRequestApi,
   fetchHiringRequestByIdApi,
 } from '../../services/hiringRequestApi';
+import { fetchMyReviewsApi } from '../../services/platformApi';
 
 export default function UserRequestDetailPage() {
   const { requestId } = useParams();
   const navigate = useNavigate();
   const [request, setRequest] = useState(null);
+  const [hasReviewed, setHasReviewed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -36,7 +38,10 @@ export default function UserRequestDetailPage() {
     let active = true;
     (async () => {
       setLoading(true);
-      const res = await fetchHiringRequestByIdApi(requestId);
+      const [res, revRes] = await Promise.all([
+        fetchHiringRequestByIdApi(requestId),
+        fetchMyReviewsApi(),
+      ]);
       if (!active) return;
       if (!res.ok) {
         setLoadError(res.error || 'This hiring request does not exist or belongs to another account.');
@@ -44,6 +49,13 @@ export default function UserRequestDetailPage() {
       } else {
         setRequest(res.request);
         setLoadError('');
+        if (revRes.ok && Array.isArray(revRes.data?.reviews)) {
+          setHasReviewed(
+            revRes.data.reviews.some(
+              (r) => String(r.hiring_request_id || r.hiringRequestId) === String(res.request.id)
+            )
+          );
+        }
       }
       setLoading(false);
     })();
@@ -231,6 +243,24 @@ export default function UserRequestDetailPage() {
 
         <Card title="Status Timeline">
           <StatusTimeline steps={timelineSteps} />
+          {request.status === 'Completed' && (
+            <div className="mt-6">
+              {hasReviewed ? (
+                <div className="flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                  Reviewed
+                </div>
+              ) : (
+                <Link
+                  to={`/singers/${request.singerKey || request.singerId || request.singer_user_id}#write-a-review`}
+                  className="block"
+                >
+                  <Button variant="primary" size="sm" className="w-full">
+                    Write a Review
+                  </Button>
+                </Link>
+              )}
+            </div>
+          )}
           {canCancel && (
             <Button
               variant="danger"

@@ -3,7 +3,7 @@ import { Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import { Button } from './Button';
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-const MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
+const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export function ImageUploadField({
   label,
@@ -12,7 +12,7 @@ export function ImageUploadField({
   onChange,
   disabled = false,
   aspectClass = 'h-32 w-32',
-  helperText = 'JPG, JPEG, PNG or WEBP (max 2 MB)',
+  helperText = 'JPG, JPEG, PNG or WEBP (max 5 MB)',
 }) {
   const inputRef = useRef(null);
   const [error, setError] = useState('');
@@ -29,7 +29,7 @@ export function ImageUploadField({
     }
 
     if (file.size > MAX_SIZE_BYTES) {
-      setError('Image size must be 2 MB or less.');
+      setError('Image size must be 5 MB or less.');
       e.target.value = '';
       return;
     }

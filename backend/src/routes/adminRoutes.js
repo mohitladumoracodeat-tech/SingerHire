@@ -4,6 +4,7 @@ import { createAdminController } from '../controllers/adminController.js';
 import { createAuthMiddleware } from '../middleware/auth.js';
 import { createAdminService } from '../services/adminService.js';
 import { AppError } from '../utils/errors.js';
+import { compressImageOrPassthrough } from '../services/imageCompressionService.js';
 
 export function createAdminRouter(dbPoolGetter = getPool) {
   const router = Router();
@@ -112,7 +113,7 @@ export function createAdminRouter(dbPoolGetter = getPool) {
     try {
       const pool = dbPoolGetter();
       const [rows] = await pool.query(
-        `SELECT u.id, u.name, u.email, u.mobile, u.city, us.photo_url
+        `SELECT u.id, u.name, u.email, u.mobile, u.city, us.photo_url, us.department
          FROM users u
          LEFT JOIN user_settings us ON us.user_id = u.id
          WHERE u.id = ? LIMIT 1`,
@@ -128,6 +129,7 @@ export function createAdminRouter(dbPoolGetter = getPool) {
           email: r.email,
           mobile: r.mobile,
           city: r.city,
+          department: r.department || 'Trust & Safety',
           photoUrl: r.photo_url || '',
         },
       });
@@ -139,22 +141,37 @@ export function createAdminRouter(dbPoolGetter = getPool) {
   router.put('/profile', async (req, res, next) => {
     try {
       const pool = dbPoolGetter();
+      const [exRows] = await pool.query(
+        `SELECT u.name, u.email, u.mobile, u.city, us.photo_url, us.department
+         FROM users u
+         LEFT JOIN user_settings us ON us.user_id = u.id
+         WHERE u.id = ? LIMIT 1`,
+        [req.auth.user.id]
+      );
+      const ex = exRows[0] || {};
       const b = req.body || {};
-      const name = String(b.name || req.auth.user.name).trim();
-      const city = String(b.city || req.auth.user.city).trim();
-      if (!name || !city) {
-        return next(new AppError('Name and city are required.', 400));
+      const name = b.name !== undefined ? String(b.name || '').trim() : ex.name || req.auth.user.name;
+      const email = b.email !== undefined ? String(b.email || '').trim().toLowerCase() : ex.email || req.auth.user.email;
+      const mobile = b.mobile !== undefined ? String(b.mobile || '').trim() : ex.mobile || '';
+      const city = b.city !== undefined ? String(b.city || '').trim() : ex.city || req.auth.user.city;
+      const department = b.department !== undefined ? String(b.department || '').trim() : ex.department || 'Trust & Safety';
+      const photoUrl =
+        b.photoUrl !== undefined
+          ? await compressImageOrPassthrough(b.photoUrl, 'profile')
+          : ex.photo_url || null;
+
+      if (!name || !email) {
+        return next(new AppError('Name and email are required.', 400));
       }
-      await pool.query('UPDATE users SET name = ?, city = ? WHERE id = ?', [
-        name,
-        city,
-        req.auth.user.id,
-      ]);
       await pool.query(
-        `INSERT INTO user_settings (user_id, photo_url)
-         VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE photo_url = VALUES(photo_url)`,
-        [req.auth.user.id, String(b.photoUrl || '').trim() || null]
+        'UPDATE users SET name = ?, email = ?, mobile = ?, city = ? WHERE id = ?',
+        [name, email, mobile || ex.mobile, city, req.auth.user.id]
+      );
+      await pool.query(
+        `INSERT INTO user_settings (user_id, photo_url, department)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE photo_url = VALUES(photo_url), department = VALUES(department)`,
+        [req.auth.user.id, photoUrl, department]
       );
       return res.status(200).json({ ok: true, message: 'Admin profile saved.' });
     } catch (err) {

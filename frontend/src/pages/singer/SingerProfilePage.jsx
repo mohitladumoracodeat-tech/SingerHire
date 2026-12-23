@@ -87,13 +87,19 @@ export default function SingerProfilePage() {
           ...createInitialSingerForm(user),
           stageName: p.stageName || '',
           photoUrl: p.photoUrl || '',
+          coverUrl: p.coverUrl || '',
           city: p.city || '',
           bio: p.bio || '',
           genres: [p.primaryGenre, ...(p.additionalGenres || [])].filter(Boolean),
           languages: p.languages || [],
           experience: p.experienceYears ?? 0,
+          instruments: p.instruments || '',
+          performanceStyles: p.performanceStyles || '',
           soloOrBand: p.performanceType || 'Solo',
+          specialSkills: p.specialSkills || '',
           socialLink: p.socialLink || '',
+          musicLink: p.musicLink || '',
+          videoLink: p.videoLink || '',
           status: p.status || 'Pending Review',
         };
         setForm(nextForm);
@@ -142,8 +148,7 @@ export default function SingerProfilePage() {
     }
 
     const genresList = Array.isArray(form.genres) ? form.genres : [];
-    setSaving(true);
-    const res = await updateSingerProfileApi({
+    const payload = {
       stageName: form.stageName.trim(),
       city: form.city.trim(),
       bio: form.bio.trim(),
@@ -152,9 +157,22 @@ export default function SingerProfilePage() {
       languages: form.languages || ['Hindi'],
       performanceType: form.soloOrBand || 'Solo',
       experienceYears: Number(form.experience || 0) || 0,
-      photoUrl: form.photoUrl || '',
+      instruments: String(form.instruments || '').trim(),
+      performanceStyles: String(form.performanceStyles || '').trim(),
+      specialSkills: String(form.specialSkills || '').trim(),
       socialLink: String(form.socialLink || '').trim(),
-    });
+      musicLink: String(form.musicLink || '').trim(),
+      videoLink: String(form.videoLink || '').trim(),
+    };
+    if (form.photoUrl !== savedForm.photoUrl) {
+      payload.photoUrl = form.photoUrl || '';
+    }
+    if (form.coverUrl !== savedForm.coverUrl) {
+      payload.coverUrl = form.coverUrl || '';
+    }
+
+    setSaving(true);
+    const res = await updateSingerProfileApi(payload);
     setSaving(false);
 
     if (!res.ok) {
@@ -172,13 +190,19 @@ export default function SingerProfilePage() {
         ...form,
         stageName: p.stageName || '',
         photoUrl: p.photoUrl || '',
+        coverUrl: p.coverUrl || '',
         city: p.city || '',
         bio: p.bio || '',
         genres: [p.primaryGenre, ...(p.additionalGenres || [])].filter(Boolean),
         languages: p.languages || [],
         experience: p.experienceYears ?? 0,
+        instruments: p.instruments || '',
+        performanceStyles: p.performanceStyles || '',
         soloOrBand: p.performanceType || 'Solo',
+        specialSkills: p.specialSkills || '',
         socialLink: p.socialLink || '',
+        musicLink: p.musicLink || '',
+        videoLink: p.videoLink || '',
         status: p.status || form.status,
       };
       setForm(synced);

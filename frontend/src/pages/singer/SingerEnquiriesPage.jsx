@@ -32,6 +32,7 @@ export default function SingerEnquiriesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmPayOpen, setConfirmPayOpen] = useState(false);
   const [confirmPayChecked, setConfirmPayChecked] = useState(false);
+  const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
   const filtered =
@@ -324,6 +325,7 @@ export default function SingerEnquiriesPage() {
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={submitting}
                       onClick={() => handleAccept(selected)}
                     >
                       Accept Request
@@ -331,9 +333,23 @@ export default function SingerEnquiriesPage() {
                     <Button
                       variant="danger"
                       size="sm"
+                      disabled={submitting}
                       onClick={() => setRejectOpen(true)}
                     >
                       Reject Request
+                    </Button>
+                  </div>
+                )}
+
+                {selected.status === 'Accepted' && (
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={submitting}
+                      onClick={() => setConfirmCompleteOpen(true)}
+                    >
+                      Confirm
                     </Button>
                   </div>
                 )}
@@ -463,6 +479,56 @@ export default function SingerEnquiriesPage() {
               {submitting ? 'Confirming...' : 'Confirm Payment'}
             </Button>
           </div>
+        </div>
+      </Modal>
+      <Modal
+        isOpen={confirmCompleteOpen}
+        onClose={() => {
+          if (!submitting) setConfirmCompleteOpen(false);
+        }}
+        title="Confirm Show Completion?"
+        description="Are you sure the show/performance has been completed?"
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            variant="outline"
+            disabled={submitting}
+            onClick={() => setConfirmCompleteOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            disabled={submitting}
+            onClick={async () => {
+              if (!selected?.id || submitting) return;
+              setSubmitting(true);
+              const res = await updateEnquiryBySingerApi(selected.id, {
+                status: 'Completed',
+              });
+              setSubmitting(false);
+              if (!res.ok) {
+                setToast({
+                  type: 'error',
+                  title: 'Completion Failed',
+                  message: res.error || 'Could not confirm show completion.',
+                });
+                return;
+              }
+              setSelected(res.request);
+              setRequests((prev) =>
+                prev.map((r) => (r.id === res.request.id ? res.request : r))
+              );
+              setConfirmCompleteOpen(false);
+              setToast({
+                type: 'success',
+                title: 'Show Completed',
+                message: `Booking ${selected.reference} has been marked as Completed.`,
+              });
+            }}
+          >
+            {submitting ? 'Confirming...' : 'Confirm'}
+          </Button>
         </div>
       </Modal>
     </div>
