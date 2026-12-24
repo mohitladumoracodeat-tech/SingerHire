@@ -24,24 +24,27 @@ function buildSslConfig(db) {
   };
 }
 
+export function buildPoolOptions(db = getConfig().db) {
+  const useSsl = Boolean(db?.ssl);
+  return {
+    host: db.host,
+    port: Number(db.port) || 4000,
+    database: db.database,
+    user: db.user,
+    password: db.password,
+    ...(useSsl ? { ssl: buildSslConfig(db) } : {}),
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+  };
+}
+
 export function getPool() {
   if (!pool) {
     const { db } = getConfig();
-    const useSsl = Boolean(db.ssl);
-
-    pool = mysql.createPool({
-      host: db.host,
-      port: Number(db.port) || 4000,
-      database: db.database,
-      user: db.user,
-      password: db.password,
-      ...(useSsl ? { ssl: buildSslConfig(db) } : {}),
-      enableKeepAlive: true,
-      keepAliveInitialDelay: 10000,
-      waitForConnections: true,
-      connectionLimit: 10,
-      queueLimit: 0,
-    });
+    pool = mysql.createPool(buildPoolOptions(db));
   }
   return pool;
 }

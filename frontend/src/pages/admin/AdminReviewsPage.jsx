@@ -23,6 +23,7 @@ export default function AdminReviewsPage() {
   const [page, setPage] = useState(1);
   const [modalAction, setModalAction] = useState(null); // { id, status }
   const [reason, setReason] = useState('');
+  const [processingId, setProcessingId] = useState(null);
   const [toast, setToast] = useState(null);
 
   const loadReviews = useCallback(async () => {
@@ -55,10 +56,15 @@ export default function AdminReviewsPage() {
   const filteredReviews =
     statusFilter === 'All'
       ? reviews
-      : reviews.filter((r) => r.moderationStatus === statusFilter);
+      : statusFilter === 'PendingModeration'
+        ? reviews.filter((r) => r.moderationStatus !== 'Visible')
+        : reviews.filter((r) => r.moderationStatus === statusFilter);
 
   const handleModerate = async (id, status, modReason = '') => {
+    if (processingId === id) return;
+    setProcessingId(id);
     const res = await moderateAdminReviewApi(id, status, modReason);
+    setProcessingId(null);
     if (!res.ok) {
       setToast({
         type: 'error',
@@ -67,11 +73,19 @@ export default function AdminReviewsPage() {
       });
       return;
     }
+    setReviews((prev) =>
+      prev.map((r) =>
+        r.id === id ? { ...r, moderationStatus: status } : r
+      )
+    );
     await loadReviews();
     setToast({
-      type: 'info',
-      title: 'Review Moderated',
-      message: `Review marked as ${status}.`,
+      type: status === 'Visible' ? 'success' : 'info',
+      title: status === 'Visible' ? 'Review Approved' : 'Review Moderated',
+      message:
+        status === 'Visible'
+          ? 'Review approved successfully.'
+          : `Review marked as ${status}.`,
     });
   };
 
@@ -109,8 +123,13 @@ export default function AdminReviewsPage() {
       label: 'Actions',
       render: (id) => (
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => handleModerate(id, 'Approved')}>
-            Approve
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={processingId === id}
+            onClick={() => handleModerate(id, 'Visible', '')}
+          >
+            {processingId === id ? 'Approving...' : 'Approve'}
           </Button>
           <Button
             size="sm"
@@ -142,12 +161,16 @@ export default function AdminReviewsPage() {
         {[
           { key: 'All', label: `All (${reviews.length})` },
           {
+            key: 'PendingModeration',
+            label: `Pending Moderation (${reviews.filter((r) => r.moderationStatus !== 'Visible').length})`,
+          },
+          {
             key: 'Flagged',
             label: `Flagged (${reviews.filter((r) => r.moderationStatus === 'Flagged').length})`,
           },
           {
-            key: 'Approved',
-            label: `Published (${reviews.filter((r) => r.moderationStatus === 'Approved').length})`,
+            key: 'Visible',
+            label: `Published (${reviews.filter((r) => r.moderationStatus === 'Visible').length})`,
           },
           {
             key: 'Hidden',

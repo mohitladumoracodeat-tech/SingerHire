@@ -1,51 +1,45 @@
 import { Router } from 'express';
-import { getFirestoreDb } from '../config/firebaseAdmin.js';
-import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuth.js';
-import { createFirebaseNotificationService } from '../services/firebaseNotificationService.js';
-import { createFirebaseReviewService } from '../services/firebaseReviewService.js';
-import { COLLECTIONS } from '../services/firestoreService.js';
+import { getPool } from '../config/db.js';
+import { createAuthMiddleware } from '../middleware/auth.js';
+import { createNotification } from '../services/notificationService.js';
 import { AppError } from '../utils/errors.js';
 
-export function createReviewRouter(dbGetter = getFirestoreDb) {
+export function createReviewRouter(dbPoolGetter = getPool) {
   const router = Router();
-  const reviewService = createFirebaseReviewService(dbGetter);
-  const notifService = createFirebaseNotificationService(dbGetter);
-  const { authenticateFirebase, requireActiveAccount, authorizeRoles } =
-    createFirebaseAuthMiddleware();
+  const { authenticateJwt, requireActiveAccount, authorizeRoles } =
+    createAuthMiddleware(dbPoolGetter);
 
   // Public visible reviews for a singer + calculated aggregate rating
   router.get('/singer/:singerKey', async (req, res, next) => {
     try {
       const singerKey = String(req.params.singerKey || '').trim();
-      const db = dbGetter();
-      const [revSnap, usersSnap] = await Promise.all([
-        db.collection(COLLECTIONS.REVIEWS).where('moderationStatus', '==', 'Visible').get(),
-        db.collection(COLLECTIONS.USERS).get(),
-      ]);
-      const usersById = new Map(usersSnap.docs.map((d) => [d.id, d.data()]));
-      const singerUid = singerKey.startsWith('sh_') ? singerKey : `sh_${singerKey}`;
-
-      const matched = revSnap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((r) => r.singerKey === singerKey || r.singerUid === singerUid)
-        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-
-      const count = matched.length;
+      const pool = dbPoolGetter();
+      const [rows] = await pool.query(
+        `SELECT r.id, r.rating, r.comment, r.created_at, u.name AS reviewer_name
+         FROM reviews r
+         INNER JOIN users u ON u.id = r.user_id
+         WHERE (r.singer_key = ? OR (? REGEXP '^[0-9]+$' AND r.singer_user_id = ?))
+           AND r.moderation_status = 'Visible'
+         ORDER BY r.created_at DESC`,
+        [singerKey, singerKey, Number(singerKey) || 0]
+      );
+      const count = rows.length;
       const avgRating =
         count > 0
-          ? Number((matched.reduce((s, r) => s + Number(r.rating || 0), 0) / count).toFixed(1))
+          ? Number(
+              (rows.reduce((s, r) => s + Number(r.rating), 0) / count).toFixed(1)
+            )
           : 0;
-
       return res.status(200).json({
         ok: true,
         avgRating,
         reviewCount: count,
-        reviews: matched.map((r) => ({
-          id: r.legacyId ?? r.id,
-          rating: Number(r.rating || 0),
-          comment: r.comment || '',
-          reviewerName: usersById.get(r.userUid)?.name || 'Client',
-          createdAt: r.createdAt || '',
+        reviews: rows.map((r) => ({
+          id: r.id,
+          rating: Number(r.rating),
+          comment: r.comment,
+          reviewerName: r.reviewer_name,
+          createdAt: r.created_at,
         })),
       });
     } catch (err) {
@@ -56,35 +50,21 @@ export function createReviewRouter(dbGetter = getFirestoreDb) {
   // User lists own submitted reviews
   router.get(
     '/my',
-    authenticateFirebase,
+    authenticateJwt,
     requireActiveAccount,
     authorizeRoles('user'),
     async (req, res, next) => {
       try {
-        const db = dbGetter();
-        const [revSnap, hrSnap] = await Promise.all([
-          db.collection(COLLECTIONS.REVIEWS).where('userUid', '==', req.auth.uid).get(),
-          db.collection(COLLECTIONS.HIRING_REQUESTS).where('userUid', '==', req.auth.uid).get(),
-        ]);
-        const hrById = new Map(hrSnap.docs.map((d) => [d.id, d.data()]));
-        const reviews = revSnap.docs
-          .map((d) => {
-            const r = d.data();
-            const hr = hrById.get(String(r.hiringRequestId)) || {};
-            return {
-              id: r.legacyId ?? d.id,
-              hiring_request_id: r.hiringRequestId,
-              hiringRequestId: r.hiringRequestId,
-              rating: Number(r.rating || 0),
-              comment: r.comment || '',
-              moderation_status: r.moderationStatus,
-              created_at: r.createdAt,
-              reference: hr.reference || '',
-              singer_name: hr.singerName || '',
-            };
-          })
-          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-        return res.status(200).json({ ok: true, reviews });
+        const pool = dbPoolGetter();
+        const [rows] = await pool.query(
+          `SELECT r.*, hr.reference, hr.singer_name
+           FROM reviews r
+           INNER JOIN hiring_requests hr ON hr.id = r.hiring_request_id
+           WHERE r.user_id = ?
+           ORDER BY r.created_at DESC`,
+          [req.auth.user.id]
+        );
+        return res.status(200).json({ ok: true, reviews: rows });
       } catch (err) {
         return next(err);
       }
@@ -94,38 +74,84 @@ export function createReviewRouter(dbGetter = getFirestoreDb) {
   // User submits review ONLY for own Completed booking (one per booking)
   router.post(
     '/',
-    authenticateFirebase,
+    authenticateJwt,
     requireActiveAccount,
     authorizeRoles('user'),
     async (req, res, next) => {
       try {
-        const hiringRequestId = String(req.body?.hiringRequestId || '').trim();
+        const hiringRequestId = Number(req.body?.hiringRequestId);
         const rating = Number(req.body?.rating);
         const comment = String(req.body?.comment || '').trim();
-        if (!hiringRequestId) {
+
+        if (!Number.isInteger(hiringRequestId) || hiringRequestId <= 0) {
           return next(new AppError('Valid booking ID is required.', 400));
         }
-
-        const created = await reviewService.submitReview({
-          userUid: req.auth.uid,
-          hiringRequestId,
-          rating,
-          comment,
-        });
-
-        if (created.singerUid) {
-          await notifService
-            .createNotification({
-              recipientUid: created.singerUid,
-              type: 'review_received',
-              title: 'New Booking Review',
-              message: `You received a ${rating}-star review.`,
-              link: '/singer/reviews',
-              dedupeKey: `review_${created.id}`,
-            })
-            .catch(() => {});
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+          return next(new AppError('Rating must be between 1 and 5.', 400));
         }
-        return res.status(201).json({ ok: true, review: created });
+        if (comment.length < 5) {
+          return next(new AppError('Review comment must be at least 5 characters.', 400));
+        }
+
+        const pool = dbPoolGetter();
+        const [hrRows] = await pool.query(
+          'SELECT * FROM hiring_requests WHERE id = ? LIMIT 1',
+          [hiringRequestId]
+        );
+        if (hrRows.length === 0) {
+          return next(new AppError('Booking not found.', 404));
+        }
+        const hr = hrRows[0];
+        if (Number(hr.user_id) !== Number(req.auth.user.id)) {
+          return next(
+            new AppError('You can only review your own bookings.', 403)
+          );
+        }
+        if (hr.status !== 'Completed') {
+          return next(
+            new AppError('Only Completed bookings can be reviewed.', 400)
+          );
+        }
+
+        const [existing] = await pool.query(
+          'SELECT id FROM reviews WHERE hiring_request_id = ? AND user_id = ? LIMIT 1',
+          [hiringRequestId, req.auth.user.id]
+        );
+        if (existing.length > 0) {
+          return next(
+            new AppError('You have already reviewed this booking.', 409)
+          );
+        }
+
+        const [result] = await pool.query(
+          `INSERT INTO reviews (hiring_request_id, user_id, singer_user_id, singer_key, rating, comment, moderation_status)
+           VALUES (?, ?, ?, ?, ?, ?, 'Visible')`,
+          [
+            hiringRequestId,
+            req.auth.user.id,
+            hr.singer_user_id,
+            hr.singer_key,
+            rating,
+            comment,
+          ]
+        );
+
+        if (hr.singer_user_id) {
+          await createNotification(pool, {
+            recipientUserId: hr.singer_user_id,
+            type: 'review_received',
+            title: 'New Booking Review',
+            message: `You received a ${rating}-star review for booking ${hr.reference}.`,
+            link: '/singer/reviews',
+            dedupeKey: `review_${result.insertId}`,
+          }).catch(() => {});
+        }
+
+        const [created] = await pool.query(
+          'SELECT * FROM reviews WHERE id = ? LIMIT 1',
+          [result.insertId]
+        );
+        return res.status(201).json({ ok: true, review: created[0] });
       } catch (err) {
         return next(err);
       }
@@ -135,38 +161,20 @@ export function createReviewRouter(dbGetter = getFirestoreDb) {
   // Admin review moderation
   router.get(
     '/admin/all',
-    authenticateFirebase,
+    authenticateJwt,
     requireActiveAccount,
     authorizeRoles('admin'),
     async (_req, res, next) => {
       try {
-        const db = dbGetter();
-        const [revSnap, usersSnap, hrSnap] = await Promise.all([
-          db.collection(COLLECTIONS.REVIEWS).get(),
-          db.collection(COLLECTIONS.USERS).get(),
-          db.collection(COLLECTIONS.HIRING_REQUESTS).get(),
-        ]);
-        const usersById = new Map(usersSnap.docs.map((d) => [d.id, d.data()]));
-        const hrById = new Map(hrSnap.docs.map((d) => [d.id, d.data()]));
-        const reviews = revSnap.docs
-          .map((d) => {
-            const r = d.data();
-            const hr = hrById.get(String(r.hiringRequestId)) || {};
-            return {
-              id: r.legacyId ?? d.id,
-              hiring_request_id: r.hiringRequestId,
-              rating: Number(r.rating || 0),
-              comment: r.comment || '',
-              moderation_status: r.moderationStatus,
-              moderation_reason: r.moderationReason || null,
-              created_at: r.createdAt,
-              reviewer_name: usersById.get(r.userUid)?.name || 'Client',
-              reference: hr.reference || '',
-              singer_name: hr.singerName || '',
-            };
-          })
-          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-        return res.status(200).json({ ok: true, reviews });
+        const pool = dbPoolGetter();
+        const [rows] = await pool.query(
+          `SELECT r.*, u.name AS reviewer_name, hr.reference, hr.singer_name
+           FROM reviews r
+           INNER JOIN users u ON u.id = r.user_id
+           INNER JOIN hiring_requests hr ON hr.id = r.hiring_request_id
+           ORDER BY r.created_at DESC`
+        );
+        return res.status(200).json({ ok: true, reviews: rows });
       } catch (err) {
         return next(err);
       }
@@ -175,37 +183,32 @@ export function createReviewRouter(dbGetter = getFirestoreDb) {
 
   router.patch(
     '/admin/:id/moderate',
-    authenticateFirebase,
+    authenticateJwt,
     requireActiveAccount,
     authorizeRoles('admin'),
     async (req, res, next) => {
       try {
-        const id = String(req.params.id || '').trim();
+        const id = Number(req.params.id);
         const status = String(req.body?.moderationStatus || '').trim();
         const reason = String(req.body?.reason || '').trim();
+        if (!Number.isInteger(id) || id <= 0) {
+          return next(new AppError('Invalid review ID.', 400));
+        }
         if (!['Visible', 'Hidden', 'Flagged'].includes(status)) {
           return next(new AppError('Invalid moderation status.', 400));
         }
-        const db = dbGetter();
-        const col = db.collection(COLLECTIONS.REVIEWS);
-        let ref = col.doc(id);
-        let snap = await ref.get();
-        if (!snap.exists && /^\d+$/.test(id)) {
-          const q = await col.where('legacyId', '==', Number(id)).get();
-          if (!q.empty) {
-            ref = q.docs[0].ref;
-            snap = q.docs[0];
-          }
+        const pool = dbPoolGetter();
+        const [upd] = await pool.query(
+          `UPDATE reviews
+           SET moderation_status = ?, moderation_reason = ?, moderated_by = ?, moderated_at = NOW()
+           WHERE id = ?`,
+          [status, reason || null, req.auth.user.id, id]
+        );
+        if (upd.affectedRows === 0) {
+          return next(new AppError('Review not found.', 404));
         }
-        if (!snap.exists) return next(new AppError('Review not found.', 404));
-        const patch = {
-          moderationStatus: status,
-          moderationReason: reason || null,
-          moderatedByUid: req.auth.uid,
-          moderatedAt: new Date().toISOString(),
-        };
-        await ref.update(patch);
-        return res.status(200).json({ ok: true, review: { id: snap.id, ...snap.data(), ...patch } });
+        const [rows] = await pool.query('SELECT * FROM reviews WHERE id = ? LIMIT 1', [id]);
+        return res.status(200).json({ ok: true, review: rows[0] });
       } catch (err) {
         return next(err);
       }

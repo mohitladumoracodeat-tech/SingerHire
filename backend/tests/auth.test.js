@@ -331,7 +331,7 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
     assert.equal(res.status, 200);
     assert.equal(body.user.role, 'user');
     assert.equal(body.user.password_hash, undefined);
-    assert.equal(body.token, undefined);
+    assert.ok(body.token);
     assert.match(setCookie, /singerhire_session=/);
     assert.match(setCookie, /HttpOnly/i);
     assert.match(setCookie, /SameSite=Lax/i);
@@ -386,7 +386,7 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
     assert.equal(res.status, 200);
     assert.equal(body.user.role, 'singer');
     assert.equal(body.user.status, 'Approved');
-    assert.equal(body.token, undefined);
+    assert.ok(body.token);
     assert.match(setCookie, /singerhire_session=/);
     singerToken = setCookie.split(';')[0];
   });
@@ -404,7 +404,7 @@ describe('SingerHire Backend Auth API (Mocked MySQL)', () => {
     const setCookie = res.headers.get('set-cookie') || '';
     assert.equal(res.status, 200);
     assert.equal(body.user.role, 'admin');
-    assert.equal(body.token, undefined);
+    assert.ok(body.token);
     assert.match(setCookie, /singerhire_session=/);
     adminToken = setCookie.split(';')[0];
   });

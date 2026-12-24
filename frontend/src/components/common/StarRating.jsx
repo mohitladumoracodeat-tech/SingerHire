@@ -10,6 +10,16 @@ export function StarRating({
   className = '',
 }) {
   const iconSize = size === 'lg' ? 'h-5 w-5' : 'h-4 w-4';
+  const hasNoReviews = !interactive && typeof reviewCount === 'number' && reviewCount === 0;
+
+  if (hasNoReviews) {
+    return (
+      <div className={`inline-flex items-center gap-1.5 ${className}`}>
+        <Star className={`${iconSize} fill-slate-200 text-slate-300`} />
+        <span className="text-xs text-text-muted">No reviews yet</span>
+      </div>
+    );
+  }
 
   return (
     <div className={`inline-flex items-center gap-1.5 ${className}`}>
@@ -45,7 +55,9 @@ export function StarRating({
         </span>
       )}
       {typeof reviewCount === 'number' && (
-        <span className="text-xs text-text-muted">({reviewCount})</span>
+        <span className="text-xs text-text-muted">
+          ({reviewCount} {reviewCount === 1 ? 'Review' : 'Reviews'})
+        </span>
       )}
     </div>
   );

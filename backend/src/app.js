@@ -1,10 +1,8 @@
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
-import { getPool } from './config/db.js';
+import { checkDbHealth, getPool } from './config/db.js';
 import { getConfig } from './config/env.js';
-import { getFirestoreDb } from './config/firebaseAdmin.js';
-import { COLLECTIONS } from './services/firestoreService.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
@@ -22,7 +20,6 @@ import { createUserRouter } from './routes/userRoutes.js';
 
 export function createApp(options = {}) {
   const dbPoolGetter = options.dbPoolGetter || getPool;
-  const firestoreGetter = options.firestoreGetter || getFirestoreDb;
   const { corsOrigin } = getConfig();
 
   const app = express();
@@ -39,14 +36,7 @@ export function createApp(options = {}) {
   app.use(createCsrfMiddleware(corsOrigin));
 
   app.get('/api/v1/health', async (_req, res) => {
-    let dbOk = false;
-    try {
-      const db = firestoreGetter();
-      await db.listCollections();
-      dbOk = true;
-    } catch {
-      dbOk = false;
-    }
+    const dbOk = await checkDbHealth(dbPoolGetter());
     const status = dbOk ? 200 : 503;
     return res.status(status).json({
       ok: dbOk,
@@ -60,23 +50,24 @@ export function createApp(options = {}) {
   app.use('/api/v1/payments', createPaymentRouter(dbPoolGetter));
   app.use('/api/v1/singers', createPublicSingersRouter(dbPoolGetter));
   app.use('/api/v1/singer', createSingerPanelRouter(dbPoolGetter));
-  app.use('/api/v1/reviews', createReviewRouter(firestoreGetter));
-  app.use('/api/v1/user', createUserRouter(firestoreGetter));
-  app.use('/api/v1/support', createSupportRouter(firestoreGetter));
-  app.use('/api/v1/notifications', createNotificationRouter(firestoreGetter));
+  app.use('/api/v1/reviews', createReviewRouter(dbPoolGetter));
+  app.use('/api/v1/user', createUserRouter(dbPoolGetter));
+  app.use('/api/v1/support', createSupportRouter(dbPoolGetter));
+  app.use('/api/v1/notifications', createNotificationRouter(dbPoolGetter));
   app.use('/api/v1/admin', createAdminRouter(dbPoolGetter));
 
   app.get('/api/v1/public/cms', async (_req, res, next) => {
     try {
-      const db = firestoreGetter();
-      const snap = await db.collection(COLLECTIONS.PLATFORM_SETTINGS).doc('cms').get();
+      const pool = dbPoolGetter();
+      const [rows] = await pool.query(
+        "SELECT setting_value FROM platform_settings WHERE setting_key = 'cms' LIMIT 1"
+      );
       let value = null;
-      if (snap.exists) {
-        const data = snap.data();
+      if (rows.length > 0 && rows[0].setting_value) {
         value =
-          typeof data?.settingValue === 'string'
-            ? JSON.parse(data.settingValue)
-            : data?.settingValue ?? null;
+          typeof rows[0].setting_value === 'string'
+            ? JSON.parse(rows[0].setting_value)
+            : rows[0].setting_value;
       }
       return res.status(200).json({ ok: true, cms: value });
     } catch (err) {
@@ -86,25 +77,11 @@ export function createApp(options = {}) {
 
   app.get('/api/v1/public/categories', async (_req, res, next) => {
     try {
-      const db = firestoreGetter();
-      const snap = await db
-        .collection(COLLECTIONS.CATEGORIES)
-        .where('active', '==', true)
-        .get();
-      const categories = snap.docs
-        .map((d) => {
-          const data = d.data();
-          return {
-            id: data.legacyId ?? d.id,
-            name: data.name || '',
-            type: data.type || '',
-          };
-        })
-        .sort((a, b) => {
-          const t = String(a.type).localeCompare(String(b.type));
-          return t !== 0 ? t : String(a.name).localeCompare(String(b.name));
-        });
-      return res.status(200).json({ ok: true, categories });
+      const pool = dbPoolGetter();
+      const [rows] = await pool.query(
+        'SELECT id, name, type FROM categories WHERE active = 1 ORDER BY type ASC, name ASC'
+      );
+      return res.status(200).json({ ok: true, categories: rows });
     } catch (err) {
       return next(err);
     }

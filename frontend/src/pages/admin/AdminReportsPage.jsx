@@ -28,8 +28,8 @@ export default function AdminReportsPage() {
       setLoading(true);
       const res = await fetchAdminHiringRequestsApi();
       if (!active) return;
-      if (res.ok && res.data?.requests) {
-        setAllRequests(res.data.requests);
+      if (res.ok && Array.isArray(res.requests)) {
+        setAllRequests(res.requests);
         setError('');
       } else {
         setAllRequests([]);

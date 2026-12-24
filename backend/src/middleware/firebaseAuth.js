@@ -1,22 +1,39 @@
-import { getFirebaseAuth } from '../config/firebaseAdmin.js';
+import { getFirebaseAuth, getFirestoreDb } from '../config/firebaseAdmin.js';
+import { COLLECTIONS } from '../services/firestoreService.js';
 import { AppError } from '../utils/errors.js';
+import { verifyAuthToken } from '../utils/jwt.js';
 
 const VALID_ROLES = new Set(['admin', 'singer', 'user']);
 
 function extractBearerToken(req) {
   const header = req.headers?.authorization || '';
   const match = /^bearer\s+(.+)$/i.exec(String(header).trim());
-  return match ? match[1].trim() : null;
+  if (match) return match[1].trim();
+
+  const cookieHeader = req.headers?.cookie || '';
+  for (const part of String(cookieHeader).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === 'singerhire_session') {
+      return decodeURIComponent(part.slice(idx + 1).trim()) || null;
+    }
+  }
+  return null;
 }
 
-export function createFirebaseAuthMiddleware(authGetter = getFirebaseAuth) {
+export function createFirebaseAuthMiddleware(
+  authGetter = getFirebaseAuth,
+  dbGetter = getFirestoreDb
+) {
   async function authenticateFirebase(req, _res, next) {
-    try {
-      const token = extractBearerToken(req);
-      if (!token) {
-        return next(new AppError('Authentication token is required.', 401));
-      }
+    const token = extractBearerToken(req);
+    if (!token) {
+      return next(new AppError('Authentication token is required.', 401));
+    }
 
+    // 1. Primary path: verify Firebase ID Token via Admin SDK
+    try {
       const auth = authGetter();
       const decoded = await auth.verifyIdToken(token, true);
       const role = decoded.role || null;
@@ -35,15 +52,49 @@ export function createFirebaseAuthMiddleware(authGetter = getFirebaseAuth) {
         claims: decoded,
       };
       return next();
-    } catch (err) {
-      const code = err?.code || '';
-      if (code === 'auth/id-token-expired') {
+    } catch (fbErr) {
+      const fbCode = fbErr?.code || '';
+      if (fbCode === 'auth/id-token-expired') {
         return next(new AppError('Authentication token has expired.', 401));
       }
-      if (code === 'auth/id-token-revoked') {
+      if (fbCode === 'auth/id-token-revoked') {
         return next(new AppError('Authentication token has been revoked.', 401));
       }
-      return next(new AppError('Invalid authentication token.', 401));
+
+      // 2. Dual-run bridge: accept strictly signed HS256 session JWT issued by
+      //    legacy authRoutes.js until AuthContext.jsx switches to Firebase ID tokens.
+      try {
+        const payload = verifyAuthToken(token);
+        const sub = String(payload?.sub || '').trim();
+        const role = String(payload?.role || '').trim();
+        if (!sub || !VALID_ROLES.has(role)) {
+          return next(new AppError('Invalid authentication token.', 401));
+        }
+        const uid = sub.startsWith('sh_') ? sub : `sh_${sub}`;
+        let userDoc = null;
+        try {
+          const snap = await dbGetter().collection(COLLECTIONS.USERS).doc(uid).get();
+          if (snap.exists) userDoc = snap.data();
+        } catch {
+          // ignore lookup failure, fall back strictly to verified JWT claims
+        }
+        const resolvedRole = userDoc?.role || role;
+        if (!VALID_ROLES.has(resolvedRole)) {
+          return next(new AppError('Invalid or missing account role.', 403));
+        }
+        req.auth = {
+          uid,
+          email: userDoc?.email || '',
+          role: resolvedRole,
+          legacyId: userDoc?.legacyId ?? (Number(sub) || null),
+          accountStatus: userDoc?.accountStatus || 'Active',
+          approvalStatus: null,
+          claims: payload,
+        };
+        return next();
+      } catch {
+        return next(new AppError('Invalid authentication token.', 401));
+      }
     }
   }
 
